@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\CQRS\Command\AiConnector;
+
+use App\Domain\AiConnector\ConnectionNotFound;
+use Esoul\Cqrs\Attributes\HandlesCommand;
+use Esoul\Cqrs\Contracts\CommandHandlerInterface;
+use Esoul\Cqrs\Contracts\CommandInterface;
+use ESoul\LaravelAiConnector\AiConnector;
+use Laravel\Passport\AuthCode;
+use Laravel\Passport\Client;
+use Laravel\Passport\RefreshToken;
+use Laravel\Passport\Token;
+use LogicException;
+
+#[HandlesCommand(RevokeAssistantConnectionCommand::class)]
+final readonly class RevokeAssistantConnectionCommandHandler implements CommandHandlerInterface
+{
+    /**
+     * Revokes the connection of one user to one assistant: its tokens, their refresh tokens and the codes not yet exchanged. It
+     * runs under the lock tokens are issued under (AiConnector::withClientLock) on Passport's connection, so a refresh in flight
+     * cannot store a new token after this returns, and the changes of Passport's tables commit or roll back together.
+     *
+     * @return int the number of access tokens that were revoked
+     */
+    public function handle(CommandInterface $command): int
+    {
+        if ( ! $command instanceof RevokeAssistantConnectionCommand) {
+            throw new LogicException('Unsupported command: ' . $command::class);
+        }
+
+        // Somebody else's connection is reported as missing: a person who may not touch it learns nothing about it.
+        if ($command->actingUser->id !== $command->userId && ! $command->actingUser->is_admin) {
+            throw new ConnectionNotFound($command->clientId, $command->userId);
+        }
+
+        // A client of the application's own Passport use is not a connection of the connector, whoever asks.
+        $isConnectorClient = Client::query()
+            ->where('provider', AiConnector::CLIENT_PROVIDER)
+            ->whereKey($command->clientId)
+            ->exists();
+
+        if ( ! $isConnectorClient) {
+            throw new ConnectionNotFound($command->clientId, $command->userId);
+        }
+
+        return AiConnector::withClientLock([$command->clientId], static function () use ($command): int {
+            $connection = static fn () => Token::query()->where('user_id', $command->userId)->where('client_id', $command->clientId);
+
+            $revoked = $connection()->where('revoked', false)->update(['revoked' => true]);
+
+            if ($revoked === 0) {
+                throw new ConnectionNotFound($command->clientId, $command->userId);
+            }
+
+            RefreshToken::query()->whereIn('access_token_id', $connection()->select('id'))->update(['revoked' => true]);
+            AuthCode::query()->where('user_id', $command->userId)->where('client_id', $command->clientId)->update(['revoked' => true]);
+
+            return $revoked;
+        });
+    }
+}

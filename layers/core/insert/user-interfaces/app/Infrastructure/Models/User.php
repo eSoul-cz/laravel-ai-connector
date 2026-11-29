@@ -1,0 +1,1 @@
+\Laravel\Passport\Contracts\OAuthenticatable,
