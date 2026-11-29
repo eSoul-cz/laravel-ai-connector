@@ -9,6 +9,19 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-11-29: Review of the first delivery: tokens, clients, revocation and the tools
+
+Affects: the package (token endpoint, refresh tokens, client store and metadata resolver, the migrations, the guard's provider, the MCP route, the metadata URL); addon layers `core` (the three revocation commands, the connections query, the audit in the base tool, the consent page, the client guide, the architecture test), `filament` (unblocking) and `cms` (two tool inputs).
+
+- Package, token endpoint: a refresh token has one successor. The rotation is a conditional write (`UPDATE ... WHERE revoked = false`, one row or `invalid_grant`), so a concurrent second use gets no token pair. Tokens are issued in a transaction under a row lock of the client, and the revocation of connections takes the same lock (`AiConnector::withClientLock()`), so a refresh that checked its token before a revocation cannot store a valid token after it.
+- Package, clients: the redirect URI policy is applied whenever a client is loaded (a stored or cached URI the policy no longer allows is dropped; a client with none left is unknown). A metadata document that is refused is an unknown client; stored data is used only when the host cannot be reached (connection failure or a server error). A revoked metadata client keeps its row, is not described again and is not returned. Two first requests for one metadata URL end with one client (the loser of the unique index reads the winner's row).
+- Package, other: `user_provider` falls back to the provider of `ai-connector.web_guard` (the default guard when that is null), not of the guard `web`; the global `AddWwwAuthenticateHeader` resolver of laravel/mcp is no longer overwritten; `AiConnector::route()` also puts the switch and the guard on the GET and DELETE routes of the endpoint; the RFC 9728 metadata URL has the well-known segment after the host, so an application under a prefix names its prefix once; the rollback of `create_oauth_tables` drops only the tables that migration created (recorded in `ai_connector_owned_tables`).
+- Addon `core`: the revocation commands run on the connection of Passport's models, in one transaction under the client lock; a single connection is revoked only for a client of the connector; the returned counts are the rows that changed; a failing audit write is reported and no longer replaces the result of the tool; the connections page lists a connection live through its access token only while that token is bound to the current MCP URL; the argument fingerprint sorts keys as strings; the consent button is readable in the dark scheme; the client guide describes the current ChatGPT steps (Plugins, no developer mode) and keeps the old ones as legacy; the architecture test also sees `\file_put_contents()` and `eval()`.
+- Addon `filament`: a blocked user can be unblocked from the page header after their last connection is gone.
+- Addon `cms`: `create_draft_page` accepts `blocks: []`; a `limit` of `null` in `list_pages` and `list_revisions` means the default.
+
+Migration: none for a project that takes the addon after this entry (no project has taken it yet). The migrations of the package gain the table `ai_connector_owned_tables`: run `php artisan migrate`.
+
 ### 2026-11-29: Addon layer `cms`: the content tools of `laravel-cms`
 
 Affects: addon `ai-connector` / layer `cms` (variant `laravel-cms`, after `core` and `filament`); layer `core` (the server offers the tools of the tools directory, the guide gains the slot `ai-connector-guide`).
