@@ -38,7 +38,8 @@ final readonly class ArgumentFingerprint
     private static function sorted(array $value): array
     {
         if ( ! array_is_list($value)) {
-            ksort($value);
+            // SORT_STRING: the default flag compares numeric strings as numbers ('1.0' equals '1e0') and leaves their order to the input.
+            ksort($value, SORT_STRING);
         }
 
         foreach ($value as $key => $item) {

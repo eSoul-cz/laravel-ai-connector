@@ -14,8 +14,8 @@
     <meta name="robots" content="noindex">
     <title>{{ __('ai-connector.consent.title') }} | {{ config('app.name') }}</title>
     <style>
-        :root { color-scheme: light dark; --bg: #f4f4f5; --card: #fff; --text: #18181b; --muted: #52525b; --line: #e4e4e7; --accent: #b45309; }
-        @media (prefers-color-scheme: dark) { :root { --bg: #18181b; --card: #27272a; --text: #fafafa; --muted: #a1a1aa; --line: #3f3f46; --accent: #f59e0b; } }
+        :root { color-scheme: light dark; --bg: #f4f4f5; --card: #fff; --text: #18181b; --muted: #52525b; --line: #e4e4e7; --accent: #b45309; --on-accent: #fff; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #18181b; --card: #27272a; --text: #fafafa; --muted: #a1a1aa; --line: #3f3f46; --accent: #f59e0b; --on-accent: #18181b; } }
         * { box-sizing: border-box; }
         body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
         main { width: 100%; max-width: 36rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
@@ -31,7 +31,7 @@
         .muted { color: var(--muted); font-size: .9rem; }
         .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
         button { font: inherit; font-weight: 600; padding: 10px 20px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
-        button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
         button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
         code { overflow-wrap: anywhere; }
     </style>

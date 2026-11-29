@@ -76,6 +76,9 @@ final class ConnectorToolRuleDetectionTest extends TestCase
         yield 'an upsert' => ['$query->upsert([], []);', 'upsert()'];
         yield 'a storage put' => ['$disk->put("a", "b");', 'put()'];
         yield 'a static call to a bus other than the two' => ['Bus::dispatch(new Job());', 'dispatch()'];
+        yield 'a fully qualified file_put_contents' => ['\file_put_contents("x", "y");', 'file_put_contents()'];
+        yield 'a fully qualified dispatch helper' => ['\dispatch(new Job());', 'dispatch()'];
+        yield 'eval' => ['eval($code);', 'eval()'];
     }
 
     /** @return iterable<string, array{string, string}> */

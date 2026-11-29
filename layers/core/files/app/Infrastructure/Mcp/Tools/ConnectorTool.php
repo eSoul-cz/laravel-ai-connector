@@ -102,23 +102,29 @@ abstract class ConnectorTool extends Tool
 
             return Response::error('The tool failed and changed nothing. Try again; if it keeps failing, tell an administrator.');
         } finally {
-            $fingerprint = ArgumentFingerprint::of($request->all());
+            // The call has happened: a failing audit write is reported, and never replaces its result (the assistant would retry a
+            // change that was already made).
+            try {
+                $fingerprint = ArgumentFingerprint::of($request->all());
 
-            $auditLog->record(new ToolCallRecord(
-                userId: $user instanceof User ? $user->id : null,
-                clientId: $token?->clientId,
-                tokenId: $token?->id,
-                tool: $this->name(),
-                effect: $this->effect(),
-                status: $status,
-                detail: $detail,
-                affected: $this->touched,
-                argumentBytes: $fingerprint->bytes,
-                argumentHash: $fingerprint->hash,
-                ip: request()->ip(),
-                durationMs: (int) round((microtime(true) - $startedMicro) * 1000),
-                calledAt: $startedAt,
-            ));
+                $auditLog->record(new ToolCallRecord(
+                    userId: $user instanceof User ? $user->id : null,
+                    clientId: $token?->clientId,
+                    tokenId: $token?->id,
+                    tool: $this->name(),
+                    effect: $this->effect(),
+                    status: $status,
+                    detail: $detail,
+                    affected: $this->touched,
+                    argumentBytes: $fingerprint->bytes,
+                    argumentHash: $fingerprint->hash,
+                    ip: request()->ip(),
+                    durationMs: (int) round((microtime(true) - $startedMicro) * 1000),
+                    calledAt: $startedAt,
+                ));
+            } catch (Throwable $auditFailure) {
+                report($auditFailure);
+            }
         }
     }
 

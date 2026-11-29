@@ -71,9 +71,15 @@ final class ConsentTest extends TestCase
 
     public function test_read_only_is_preselected_the_person_chooses_more_on_purpose(): void
     {
-        $this->actingAs(User::factory()->create(['is_admin' => true]))
+        $html = (string) $this->actingAs(User::factory()->create(['is_admin' => true]))
             ->get($this->authorizeUrl($this->registerClient()))
-            ->assertSeeInOrder(['value="read"', 'checked'], false);
+            ->assertOk()
+            ->getContent();
+
+        // Each choice is one input: `read` carries `checked`, `propose` is offered and does not.
+        self::assertMatchesRegularExpression('/<input\b(?=[^>]*\bname="level")(?=[^>]*\bvalue="read")[^>]*\bchecked\b[^>]*>/', $html);
+        self::assertMatchesRegularExpression('/<input\b(?=[^>]*\bname="level")(?=[^>]*\bvalue="propose")[^>]*>/', $html);
+        self::assertDoesNotMatchRegularExpression('/<input\b(?=[^>]*\bname="level")(?=[^>]*\bvalue="propose")[^>]*\bchecked\b[^>]*>/', $html);
     }
 
     public function test_a_user_who_may_not_connect_is_refused_before_the_consent_screen(): void
