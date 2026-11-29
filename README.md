@@ -6,7 +6,7 @@ publishing stays a human action. The decision is
 [ADR-0004](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0004-client-ai-connector.md) of
 esoul-infrastructure; how this repository is split is [ADR-0001](docs/adr/0001-one-repository-thin-package-addon-and-source.md).
 
-Status: first delivery, not released yet (the first package tag is `0.1.0`, ADR-0001 Decision 5). The addon's `cms` layer (the content tools of `laravel-cms`: list and read pages, block types, drafts, proposed revisions, restore) builds on the revisions, drafts and block catalogue of the `laravel/cms` template layer (app-templates#10).
+Status: first delivery, package released as `0.1.0` (ADR-0001 Decision 5); not yet tried live with Claude or ChatGPT, which gates `0.2.0`. The addon's `cms` layer (the content tools of `laravel-cms`: list and read pages, block types, drafts, proposed revisions, restore) builds on the revisions, drafts and block catalogue of the `laravel/cms` template layer (app-templates#10).
 
 ## What this repository is
 

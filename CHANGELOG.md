@@ -9,6 +9,10 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+## 0.1.0 - 2026-11-29
+
+The first release of the package. It has not been tried against Claude or ChatGPT yet: ADR-0004's recorded live check gates `0.2.0`.
+
 ### 2026-11-29: Review of the first delivery: tokens, clients, revocation and the tools
 
 Affects: the package (token endpoint, refresh tokens, client store and metadata resolver, the migrations, the guard's provider, the MCP route, the metadata URL); addon layers `core` (the three revocation commands, the connections query, the audit in the base tool, the consent page, the client guide, the architecture test), `filament` (unblocking) and `cms` (two tool inputs).
