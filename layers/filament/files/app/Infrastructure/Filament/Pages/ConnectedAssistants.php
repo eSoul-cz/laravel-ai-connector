@@ -13,11 +13,13 @@ use App\Domain\CQRS\Command\AiConnector\RevokeAssistantConnectionCommand;
 use App\Domain\CQRS\Command\AiConnector\RevokeConnectorClientCommand;
 use App\Domain\CQRS\Command\AiConnector\SwitchConnectorCommand;
 use App\Domain\CQRS\Query\AiConnector\ListAssistantConnectionsQuery;
+use App\Infrastructure\Models\ConnectorUserBlock;
 use App\Infrastructure\Models\User;
 use BackedEnum;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -199,7 +201,42 @@ final class ConnectedAssistants extends Page implements HasTable
                     $this->flushCachedTableRecords();
                     Notification::make()->success()->title(__('ai-connector.page.switched_on'))->send();
                 }),
+            // A block outlives the connections it cut off: once the last one is gone no row carries `toggleBlock`, so the people who
+            // are blocked are listed here as well.
+            Action::make('unblockUser')
+                ->label(__('ai-connector.page.unblock_user'))
+                ->icon(Heroicon::OutlinedLockOpen)
+                ->schema([
+                    Select::make('user_id')
+                        ->label(__('ai-connector.page.user'))
+                        ->options(fn (): array => $this->blockedUsers())
+                        ->required(),
+                ])
+                ->visible(fn (): bool => $this->user()->is_admin && $this->blockedUsers() !== [])
+                ->action(function (array $data): void {
+                    $userId = $data['user_id'] ?? null;
+
+                    if ( ! is_numeric($userId)) {
+                        return;
+                    }
+
+                    CommandBus::dispatch(new BlockConnectorUserCommand($this->user(), (int) $userId, false));
+                    $this->flushCachedTableRecords();
+                    Notification::make()->success()->title(__('ai-connector.page.user_unblocked'))->send();
+                }),
         ];
+    }
+
+    /** @return array<int, string> the names of the blocked users, by id */
+    private function blockedUsers(): array
+    {
+        $options = [];
+
+        foreach (User::query()->whereIn('id', ConnectorUserBlock::query()->select('user_id'))->orderBy('name')->pluck('name', 'id') as $id => $name) {
+            $options[(int) $id] = is_string($name) ? $name : (string) $id;
+        }
+
+        return $options;
     }
 
     /**

@@ -6,9 +6,12 @@ namespace Tests\Feature\AiConnector;
 
 use App\Application\Contract\AiConnector\ConnectorSwitch;
 use App\Domain\AiConnector\ConnectorLevel;
+use App\Domain\CQRS\Command\AiConnector\BlockConnectorUserCommand;
+use App\Domain\CQRS\Command\AiConnector\RevokeAssistantConnectionCommand;
 use App\Infrastructure\Filament\Pages\ConnectedAssistants;
 use App\Infrastructure\Models\ConnectorUserBlock;
 use App\Infrastructure\Models\User;
+use Esoul\LaravelCqrs\Facades\CommandBus;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Support\AiConnector\InteractsWithConnector;
@@ -100,6 +103,29 @@ final class ConnectedAssistantsTest extends TestCase
         self::assertTrue(ConnectorUserBlock::query()->whereKey($other->id)->exists());
 
         $page->callTableAction('toggleBlock', $key);
+        self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+    }
+
+    public function test_a_blocked_user_without_a_connection_is_unblocked_from_the_header(): void
+    {
+        $admin = $this->admin();
+        $other = $this->admin('Other');
+        $this->actingAsConnector($other, ConnectorLevel::Read, 'Claude');
+        $clientId = (string) $this->connectorClientId;
+
+        Livewire::actingAs($admin)->test(ConnectedAssistants::class)->assertActionHidden('unblockUser');
+
+        // Block, then disconnect the last connection: no table row is left to carry the toggle.
+        CommandBus::dispatch(new BlockConnectorUserCommand($admin, $other->id, true));
+        CommandBus::dispatch(new RevokeAssistantConnectionCommand($admin, $other->id, $clientId));
+
+        Livewire::actingAs($admin)->test(ConnectedAssistants::class)
+            ->filterTable('everybody', true)
+            ->assertSee('No assistant is connected')
+            ->assertActionVisible('unblockUser')
+            ->callAction('unblockUser', ['user_id' => $other->id])
+            ->assertNotified();
+
         self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
     }
 
