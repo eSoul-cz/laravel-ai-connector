@@ -88,6 +88,21 @@ final class ConnectionsListTest extends TestCase
         self::assertSame([], $this->connections($admin));
     }
 
+    public function test_a_token_bound_to_another_mcp_url_does_not_keep_a_connection_live(): void
+    {
+        $admin = $this->admin();
+        $this->actingAsConnector($admin);
+        // The MCP URL changed since the token was issued: the guard refuses it.
+        DB::table('oauth_access_tokens')->update(['resource' => 'https://old.example/mcp']);
+
+        self::assertSame([], $this->connections($admin));
+
+        // A valid refresh token still mints a token for the current URL, so the connection is live through it.
+        DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh', 'access_token_id' => DB::table('oauth_access_tokens')->value('id'), 'revoked' => 0, 'expires_at' => now()->addDay()]);
+
+        self::assertCount(1, $this->connections($admin));
+    }
+
     private function admin(): User
     {
         return User::factory()->create(['is_admin' => true]);

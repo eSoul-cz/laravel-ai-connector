@@ -8,8 +8,8 @@ use App\Domain\AiConnector\ConnectionNotFound;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
 use Esoul\Cqrs\Contracts\CommandInterface;
+use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\ConnectionInterface;
 use Laravel\Passport\AuthCode;
 use Laravel\Passport\Client;
 use Laravel\Passport\RefreshToken;
@@ -19,9 +19,13 @@ use LogicException;
 #[HandlesCommand(RevokeConnectorClientCommand::class)]
 final readonly class RevokeConnectorClientCommandHandler implements CommandHandlerInterface
 {
-    public function __construct(private ConnectionInterface $db) {}
-
-    /** @return int the number of access tokens that were revoked */
+    /**
+     * Revokes a client of the connector (an assistant) for everybody: the client itself, which is then refused from now on, and
+     * all its tokens and codes. It runs under the lock tokens are issued under (AiConnector::withClientLock) on Passport's
+     * connection, so every write of Passport's tables commits or rolls back together.
+     *
+     * @return int the number of access tokens that were revoked
+     */
     public function handle(CommandInterface $command): int
     {
         if ( ! $command instanceof RevokeConnectorClientCommand) {
@@ -32,22 +36,20 @@ final readonly class RevokeConnectorClientCommandHandler implements CommandHandl
             throw new AuthorizationException('Only an admin revokes an assistant for everybody.');
         }
 
-        return $this->db->transaction(function () use ($command): int {
-            $client = Client::query()->where('provider', 'ai-connector')->whereKey($command->clientId)->first();
+        if ( ! Client::query()->where('provider', AiConnector::CLIENT_PROVIDER)->whereKey($command->clientId)->exists()) {
+            throw new ConnectionNotFound($command->clientId, 0);
+        }
 
-            if ( ! $client instanceof Client) {
-                throw new ConnectionNotFound($command->clientId, 0);
-            }
+        return AiConnector::withClientLock([$command->clientId], static function () use ($command): int {
+            Client::query()->where('provider', AiConnector::CLIENT_PROVIDER)->whereKey($command->clientId)->update(['revoked' => true]);
 
-            $client->forceFill(['revoked' => true])->save();
+            $tokens = Token::query()->where('client_id', $command->clientId);
+            $revoked = (clone $tokens)->where('revoked', false)->update(['revoked' => true]);
 
-            $tokenIds = Token::query()->where('client_id', $client->getKey())->where('revoked', false)->pluck('id')->all();
+            RefreshToken::query()->whereIn('access_token_id', $tokens->select('id'))->update(['revoked' => true]);
+            AuthCode::query()->where('client_id', $command->clientId)->update(['revoked' => true]);
 
-            Token::query()->whereIn('id', $tokenIds)->update(['revoked' => true]);
-            RefreshToken::query()->whereIn('access_token_id', $tokenIds)->update(['revoked' => true]);
-            AuthCode::query()->where('client_id', $client->getKey())->update(['revoked' => true]);
-
-            return count($tokenIds);
+            return $revoked;
         });
     }
 }

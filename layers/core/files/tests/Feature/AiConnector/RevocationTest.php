@@ -12,8 +12,14 @@ use App\Domain\CQRS\Command\AiConnector\RevokeConnectorClientCommand;
 use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\Support\AiConnector\InteractsWithConnector;
 use Tests\TestCase;
 
@@ -158,6 +164,101 @@ final class RevocationTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         CommandBus::dispatch(new BlockConnectorUserCommand(User::factory()->create(), $this->admin()->id, true));
+    }
+
+    public function test_a_client_of_the_applications_own_passport_use_is_not_a_connection_whoever_asks(): void
+    {
+        $admin = $this->admin();
+        $this->actingAsConnector($admin);
+        // A client of another provider, with a token of the same user: none of the connector's business.
+        DB::table('oauth_clients')->update(['provider' => null]);
+
+        try {
+            CommandBus::dispatch(new RevokeAssistantConnectionCommand($admin, $admin->id, (string) $this->connectorClientId));
+            self::fail('The client of the application was treated as a connection.');
+        } catch (ConnectionNotFound) {
+            self::assertSame(0, DB::table('oauth_access_tokens')->where('revoked', 1)->count());
+        }
+    }
+
+    public function test_the_number_of_revoked_tokens_counts_only_the_rows_the_command_changed(): void
+    {
+        $admin = $this->admin();
+        $this->actingAsConnector($admin);
+        DB::table('oauth_access_tokens')->insert(['id' => 'already-revoked', 'user_id' => $admin->id, 'client_id' => $this->connectorClientId, 'scopes' => '["read"]', 'revoked' => 1, 'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour(), 'resource' => url('/mcp')]);
+        DB::table('oauth_refresh_tokens')->insert(['id' => 'its-refresh-token', 'access_token_id' => 'already-revoked', 'revoked' => 0, 'expires_at' => now()->addDay()]);
+
+        self::assertSame(1, CommandBus::dispatch(new RevokeAllConnectionsCommand(null)));
+        self::assertSame(0, DB::table('oauth_refresh_tokens')->where('revoked', 0)->count(), 'the refresh token of a token that was revoked before is ended too');
+        self::assertSame(0, CommandBus::dispatch(new RevokeAllConnectionsCommand(null)));
+    }
+
+    public function test_the_number_of_tokens_a_client_revocation_ended_counts_only_the_rows_it_changed(): void
+    {
+        $admin = $this->admin();
+        $this->actingAsConnector($admin);
+        DB::table('oauth_access_tokens')->insert(['id' => 'already-revoked', 'user_id' => $admin->id, 'client_id' => $this->connectorClientId, 'scopes' => '["read"]', 'revoked' => 1, 'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour(), 'resource' => url('/mcp')]);
+
+        self::assertSame(1, CommandBus::dispatch(new RevokeConnectorClientCommand($admin, (string) $this->connectorClientId)));
+    }
+
+    public function test_the_writes_of_a_revocation_commit_or_roll_back_together_on_the_connection_of_passport(): void
+    {
+        $admin = $this->admin();
+        $sqlite = ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => false];
+        config(['database.connections.passport_test' => $sqlite, 'passport.connection' => 'passport_test']);
+        $schema = Schema::connection('passport_test');
+        $schema->create('oauth_clients', static function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->string('provider')->nullable();
+            $table->boolean('revoked');
+        });
+        $schema->create('oauth_access_tokens', static function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->uuid('client_id');
+            $table->boolean('revoked');
+        });
+        $schema->create('oauth_refresh_tokens', static function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->string('access_token_id');
+            $table->boolean('revoked');
+        });
+        $schema->create('oauth_auth_codes', static function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->unsignedBigInteger('user_id');
+            $table->uuid('client_id');
+            $table->boolean('revoked');
+        });
+        $clientId = '0b5a8c5e-3f0a-4a8e-9a53-2f6c2b7b9d11';
+        $passport = DB::connection('passport_test');
+        $passport->table('oauth_clients')->insert(['id' => $clientId, 'name' => 'Claude', 'provider' => 'ai-connector', 'revoked' => 0]);
+        $passport->table('oauth_access_tokens')->insert(['id' => 't1', 'user_id' => $admin->id, 'client_id' => $clientId, 'revoked' => 0]);
+        $passport->table('oauth_refresh_tokens')->insert(['id' => 'r1', 'access_token_id' => 't1', 'revoked' => 0]);
+        $passport->table('oauth_auth_codes')->insert(['id' => 'c1', 'user_id' => $admin->id, 'client_id' => $clientId, 'revoked' => 0]);
+        $begun = [];
+        Event::listen(TransactionBeginning::class, static function (TransactionBeginning $event) use (&$begun): void {
+            $begun[] = $event->connectionName;
+        });
+
+        // The first write (the access token) goes through; the second one fails.
+        Event::listen(QueryExecuted::class, static function (QueryExecuted $query): void {
+            if ($query->connectionName === 'passport_test' && str_starts_with(strtolower($query->sql), 'update') && str_contains($query->sql, 'oauth_refresh_tokens')) {
+                throw new RuntimeException('The database went away.');
+            }
+        });
+
+        try {
+            CommandBus::dispatch(new RevokeAssistantConnectionCommand($admin, $admin->id, $clientId));
+            self::fail('The failing write did not stop the command.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('The database went away.', $exception->getMessage());
+        }
+
+        self::assertContains('passport_test', $begun, 'the transaction is on the connection of Passport');
+        self::assertSame(0, $passport->table('oauth_access_tokens')->where('revoked', 1)->count(), 'the first write was rolled back with the second');
+        self::assertSame(0, $passport->table('oauth_auth_codes')->where('revoked', 1)->count());
     }
 
     private function admin(): User

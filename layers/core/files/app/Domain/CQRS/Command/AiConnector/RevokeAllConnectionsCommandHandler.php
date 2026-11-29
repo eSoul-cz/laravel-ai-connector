@@ -7,8 +7,8 @@ namespace App\Domain\CQRS\Command\AiConnector;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
 use Esoul\Cqrs\Contracts\CommandInterface;
+use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\ConnectionInterface;
 use Laravel\Passport\AuthCode;
 use Laravel\Passport\Client;
 use Laravel\Passport\RefreshToken;
@@ -18,9 +18,13 @@ use LogicException;
 #[HandlesCommand(RevokeAllConnectionsCommand::class)]
 final readonly class RevokeAllConnectionsCommandHandler implements CommandHandlerInterface
 {
-    public function __construct(private ConnectionInterface $db) {}
-
-    /** @return int the number of access tokens that were revoked */
+    /**
+     * Revokes every token and code of every client of the connector. It runs under the lock tokens are issued under
+     * (AiConnector::withClientLock), on Passport's connection: a refresh that is in flight either finishes first, and its new
+     * tokens are revoked here, or waits, and finds its refresh token revoked. Nothing is left valid after this returns.
+     *
+     * @return int the number of access tokens that were revoked
+     */
     public function handle(CommandInterface $command): int
     {
         if ( ! $command instanceof RevokeAllConnectionsCommand) {
@@ -31,15 +35,15 @@ final readonly class RevokeAllConnectionsCommandHandler implements CommandHandle
             throw new AuthorizationException('Only an admin revokes every connection.');
         }
 
-        return $this->db->transaction(function (): int {
-            $clientIds = Client::query()->where('provider', 'ai-connector')->pluck('id')->all();
-            $tokenIds = Token::query()->whereIn('client_id', $clientIds)->where('revoked', false)->pluck('id')->all();
+        return AiConnector::withClientLock(null, static function (): int {
+            $clientIds = Client::query()->where('provider', AiConnector::CLIENT_PROVIDER)->select('id');
+            $tokenIds = Token::query()->whereIn('client_id', $clientIds)->select('id');
 
-            Token::query()->whereIn('id', $tokenIds)->update(['revoked' => true]);
+            $revoked = Token::query()->whereIn('client_id', $clientIds)->where('revoked', false)->update(['revoked' => true]);
             RefreshToken::query()->whereIn('access_token_id', $tokenIds)->update(['revoked' => true]);
             AuthCode::query()->whereIn('client_id', $clientIds)->update(['revoked' => true]);
 
-            return count($tokenIds);
+            return $revoked;
         });
     }
 }

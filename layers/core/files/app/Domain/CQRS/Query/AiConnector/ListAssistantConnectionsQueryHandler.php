@@ -14,6 +14,7 @@ use DateTimeInterface;
 use Esoul\Cqrs\Attributes\HandlesQuery;
 use Esoul\Cqrs\Contracts\QueryHandlerInterface;
 use Esoul\Cqrs\Contracts\QueryInterface;
+use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Laravel\Passport\Client;
@@ -42,9 +43,10 @@ final readonly class ListAssistantConnectionsQueryHandler implements QueryHandle
             ->whereNotNull('user_id')
             ->whereHas('client', static fn (Builder $client) => $client->where('provider', 'ai-connector')->where('revoked', false))
             ->when( ! $query->everybody, static fn (Builder $builder) => $builder->where('user_id', $actor->id))
-            // Live while the access token is valid, or while its refresh token can still mint a new one.
+            // Live while the access token is valid for the MCP URL as it is now (the guard refuses a token bound to another URL),
+            // or while its refresh token can still mint a new one, which is bound to the current URL when it is issued.
             ->where(static fn (Builder $builder) => $builder
-                ->where('expires_at', '>', now())
+                ->where(static fn (Builder $access) => $access->where('expires_at', '>', now())->where('resource', AiConnector::mcpUrl()))
                 ->orWhereHas('refreshToken', static fn (Builder $refresh) => $refresh->where('revoked', false)->where('expires_at', '>', now())))
             ->orderBy('created_at')
             ->orderBy('id')
