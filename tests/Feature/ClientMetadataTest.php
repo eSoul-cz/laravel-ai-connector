@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace ESoul\LaravelAiConnector\Tests\Feature;
 
+use ESoul\LaravelAiConnector\Oauth\ClientRepository;
+use ESoul\LaravelAiConnector\Oauth\Server;
 use ESoul\LaravelAiConnector\Registration\ClientMetadataResolver;
+use ESoul\LaravelAiConnector\Registration\ClientStore;
+use ESoul\LaravelAiConnector\Registration\RedirectUriPolicy;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 
@@ -241,6 +247,111 @@ final class ClientMetadataTest extends TestCase
         self::assertNotNull($first);
         self::assertSame($first->id, $second?->id);
         self::assertSame($first->redirectUris, $second->redirectUris);
+    }
+
+    public function test_a_document_that_is_refused_is_never_replaced_by_the_stored_client(): void {
+        $document = $this->document();
+        Http::fake(static function () use (&$document) {
+            return Http::response($document);
+        });
+        self::assertNotNull($this->resolver()->resolve(self::CLIENT_ID));
+
+        Cache::flush();
+        $document = $this->document(['redirect_uris' => []]);
+
+        self::assertNull($this->resolver()->resolve(self::CLIENT_ID));
+    }
+
+    public function test_a_server_error_is_an_outage_and_any_other_error_is_a_refusal(): void {
+        $host = new stdClass();
+        $host->status = 200;
+        Http::fake(function () use ($host) {
+            return $host->status === 200 ? Http::response($this->document()) : Http::response('', $host->status);
+        });
+        $first = $this->resolver()->resolve(self::CLIENT_ID);
+        self::assertNotNull($first);
+
+        Cache::flush();
+        $host->status = 503;
+        self::assertSame($first->id, $this->resolver()->resolve(self::CLIENT_ID)?->id);
+
+        $host->status = 404;
+        self::assertNull($this->resolver()->resolve(self::CLIENT_ID));
+    }
+
+    public function test_the_redirect_policy_of_today_applies_to_a_stored_and_a_cached_client(): void {
+        Http::fake([self::CLIENT_ID => Http::response($this->document())]);
+        $first = $this->resolver()->resolve(self::CLIENT_ID);
+        self::assertNotNull($first);
+        self::assertContains('http://localhost:6274/oauth/callback', $first->redirectUris);
+
+        $this->switchLoopbackOff();
+
+        // The cached document and the stored row both still hold the loopback address.
+        $second = $this->resolver()->resolve(self::CLIENT_ID);
+        self::assertSame([self::REDIRECT_URI], $second?->redirectUris);
+        self::assertSame([self::REDIRECT_URI], $this->laravel()->make(ClientStore::class)->find($first->id)?->redirectUris);
+    }
+
+    public function test_a_registered_client_with_no_allowed_redirect_uri_left_is_unknown(): void {
+        $clientId = self::str($this->postJson('/oauth/register', ['client_name' => 'Desktop', 'redirect_uris' => ['http://localhost:6274/cb']])->assertCreated()->json('client_id'));
+        self::assertNotNull($this->laravel()->make(ClientStore::class)->find($clientId));
+
+        $this->switchLoopbackOff();
+
+        self::assertNull($this->laravel()->make(ClientStore::class)->find($clientId));
+    }
+
+    public function test_two_first_requests_for_one_metadata_client_end_with_one_client(): void {
+        $winner = (string) Str::uuid();
+        $fired = false;
+        $model = Passport::clientModel();
+        // The other request stores the client between the lookup and the insert of this one.
+        $model::creating(static function () use (&$fired, $winner): void {
+            if ($fired) {
+                return;
+            }
+
+            $fired = true;
+            DB::table('oauth_clients')->insert([
+                'id' => $winner, 'name' => 'Winner', 'secret' => null, 'provider' => 'ai-connector', 'redirect_uris' => json_encode([self::REDIRECT_URI]),
+                'grant_types' => json_encode(['authorization_code', 'refresh_token']), 'revoked' => 0, 'registration' => 'cimd',
+                'metadata_url' => self::CLIENT_ID, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        $client = $this->laravel()->make(ClientStore::class)->upsertMetadataClient(self::CLIENT_ID, 'Loser', [self::REDIRECT_URI]);
+
+        self::assertTrue($fired);
+        self::assertSame($winner, $client?->id);
+        self::assertSame('Loser', $client->name);
+        self::assertSame(1, DB::table('oauth_clients')->count());
+    }
+
+    public function test_a_revoked_metadata_client_stays_revoked_and_is_not_returned(): void {
+        $document = $this->document();
+        Http::fake(static function () use (&$document) {
+            return Http::response($document);
+        });
+        $first = $this->resolver()->resolve(self::CLIENT_ID);
+        self::assertNotNull($first);
+        DB::table('oauth_clients')->update(['revoked' => 1]);
+
+        Cache::flush();
+        $document = $this->document(['client_name' => 'Renamed']);
+
+        self::assertNull($this->resolver()->resolve(self::CLIENT_ID));
+        self::assertTrue(DB::table('oauth_clients')->where('revoked', 1)->exists());
+        self::assertSame('Claude', DB::table('oauth_clients')->value('name'), 'a revoked client is not described again');
+    }
+
+    /** The services that hold the policy of the configuration are singletons: let the next call build them again. */
+    private function switchLoopbackOff(): void {
+        config(['ai-connector.redirect_uris.allow_loopback' => false]);
+
+        foreach ([RedirectUriPolicy::class, ClientStore::class, ClientMetadataResolver::class, ClientRepository::class, Server::class] as $service) {
+            $this->laravel()->forgetInstance($service);
+        }
     }
 
     /** @return array<string, array{array<string, mixed>}> */

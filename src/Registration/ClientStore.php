@@ -9,6 +9,7 @@ use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Passport\Client;
@@ -22,6 +23,9 @@ use LogicException;
  */
 final class ClientStore
 {
+    public function __construct(private readonly RedirectUriPolicy $redirects) {
+    }
+
     public function find(string $id): ?RegisteredClient {
         if ( ! Str::isUuid($id)) {
             return null;
@@ -54,12 +58,39 @@ final class ClientStore
         return $this->hydrate($client) ?? throw new LogicException('The registered client cannot be read back.');
     }
 
-    /** @param  list<string>  $redirectUris */
-    public function upsertMetadataClient(string $url, string $name, array $redirectUris): RegisteredClient {
-        $client = $this->query()->where('metadata_url', $url)->first() ?? Passport::client();
+    /**
+     * Stores what a metadata document says about the client it names. A client that was revoked keeps its row (so that it stays
+     * revoked) but is not described again and is not returned: null. Two first requests for the same URL race on the unique
+     * `metadata_url`; the loser reads the row of the winner and updates it, so both get the same client.
+     *
+     * @param  list<string>  $redirectUris
+     */
+    public function upsertMetadataClient(string $url, string $name, array $redirectUris): ?RegisteredClient {
+        $client = $this->query()->where('metadata_url', $url)->first();
 
-        $client->forceFill([
-            'id' => $client->exists ? $client->getKey() : (string) Str::uuid(),
+        if ($client === null) {
+            try {
+                $created = $this->describe(Passport::client(), $url, $name, $redirectUris);
+                $created->forceFill(['id' => (string) Str::uuid(), 'revoked' => false])->save();
+
+                return $this->hydrate($created);
+            } catch (UniqueConstraintViolationException) {
+                $client = $this->query()->where('metadata_url', $url)->first() ?? throw new LogicException('The metadata client cannot be read back.');
+            }
+        }
+
+        if ($client->getAttribute('revoked') === true) {
+            return null;
+        }
+
+        $this->describe($client, $url, $name, $redirectUris)->save();
+
+        return $this->hydrate($client);
+    }
+
+    /** @param  list<string>  $redirectUris */
+    private function describe(Model $client, string $url, string $name, array $redirectUris): Model {
+        return $client->forceFill([
             'name' => $name,
             'secret' => null,
             'provider' => AiConnector::CLIENT_PROVIDER,
@@ -68,14 +99,6 @@ final class ClientStore
             'registration' => RegisteredClient::METADATA_DOCUMENT,
             'metadata_url' => $url,
         ]);
-
-        if ( ! $client->exists) {
-            $client->forceFill(['revoked' => false]);
-        }
-
-        $client->save();
-
-        return $this->hydrate($client) ?? throw new LogicException('The metadata client cannot be read back.');
     }
 
     public function touch(string $id): void {
@@ -122,10 +145,19 @@ final class ClientStore
         return Passport::client()->getConnectionName();
     }
 
+    /** The client of a row, or null when the row is no client or none of its redirect URIs is allowed by the policy of today. */
     private function hydrate(?Model $client): ?RegisteredClient {
         $id = $client?->getKey();
 
         if ( ! $client instanceof Model || ! is_string($id) || $id === '') {
+            return null;
+        }
+
+        // The policy is applied on every load, not only when a URI is stored: a rule tightened later (loopback switched off, an
+        // allowlist entry removed) stops what was registered under the old one.
+        $redirectUris = $this->redirects->filter($this->strings($client->getAttribute('redirect_uris')));
+
+        if ($redirectUris === []) {
             return null;
         }
 
@@ -136,7 +168,7 @@ final class ClientStore
         return new RegisteredClient(
             id: $id,
             name: is_string($name) ? $name : '',
-            redirectUris: $this->strings($client->getAttribute('redirect_uris')),
+            redirectUris: $redirectUris,
             grantTypes: $this->strings($client->getAttribute('grant_types')),
             registration: is_string($registration) ? $registration : RegisteredClient::DYNAMIC,
             metadataUrl: is_string($metadataUrl) ? $metadataUrl : null,

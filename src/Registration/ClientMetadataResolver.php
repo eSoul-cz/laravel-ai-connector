@@ -51,11 +51,16 @@ final readonly class ClientMetadataResolver
             return null;
         }
 
-        $document = $this->document($clientId);
+        try {
+            $document = $this->document($clientId);
+        } catch (MetadataUnavailable) {
+            // An outage, not a verdict: a client that was valid before stays valid for its stored data (the redirect URIs it is
+            // loaded with are checked against the policy again). A document that was refused is never replaced by stored data.
+            return $this->clients->findByMetadataUrl($clientId);
+        }
 
         if ($document === null) {
-            // The document cannot be fetched now (outage): a client that was valid before stays valid for its stored data.
-            return $this->clients->findByMetadataUrl($clientId);
+            return null;
         }
 
         return $this->clients->upsertMetadataClient($clientId, $document['name'], $document['redirect_uris']);
@@ -85,20 +90,28 @@ final readonly class ClientMetadataResolver
         return in_array(strtolower($parts['host']), $this->allowedHosts, true);
     }
 
-    /** @return array{name: string, redirect_uris: non-empty-list<string>}|null */
+    /**
+     * @return array{name: string, redirect_uris: non-empty-list<string>}|null null when the document is refused
+     *
+     * @throws MetadataUnavailable when it cannot be fetched at all
+     */
     private function document(string $url): ?array {
         $key = 'ai-connector:client-metadata:' . sha1($url);
         $cached = $this->cache->get($key);
 
         if (is_array($cached) && is_string($cached['name'] ?? null) && is_array($cached['redirect_uris'] ?? null)) {
-            /** @var list<string> $uris */
-            $uris = array_values(array_filter($cached['redirect_uris'], is_string(...)));
+            // The policy of today applies to a cached document as well as to a fetched one.
+            $uris = $this->redirects->filter(array_values($cached['redirect_uris']));
 
             return $uris === [] ? null : ['name' => $cached['name'], 'redirect_uris' => $uris];
         }
 
         try {
             $document = $this->validate($url, $this->fetch($url));
+        } catch (MetadataUnavailable $exception) {
+            Log::warning('AI connector: the client metadata document of ' . $url . ' cannot be fetched: ' . $exception->getMessage());
+
+            throw $exception;
         } catch (Throwable $exception) {
             Log::warning('AI connector: the client metadata document of ' . $url . ' was refused: ' . $exception->getMessage());
 
@@ -110,12 +123,16 @@ final readonly class ClientMetadataResolver
         return $document;
     }
 
-    /** @throws RuntimeException|ConnectionException */
+    /** @throws RuntimeException|MetadataUnavailable */
     private function fetch(string $url): string {
         $current = $url;
 
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
-            $response = $this->request($current);
+            try {
+                $response = $this->request($current);
+            } catch (ConnectionException $exception) {
+                throw new MetadataUnavailable('The host cannot be reached: ' . $exception->getMessage(), previous: $exception);
+            }
 
             if ($response->status() >= 300 && $response->status() < 400) {
                 $next = $response->header('Location');
@@ -127,6 +144,10 @@ final readonly class ClientMetadataResolver
                 $current = $next;
 
                 continue;
+            }
+
+            if ($response->serverError()) {
+                throw new MetadataUnavailable('The host answered HTTP ' . $response->status() . '.');
             }
 
             if ( ! $response->successful()) {
