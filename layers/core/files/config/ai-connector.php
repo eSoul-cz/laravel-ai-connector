@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+// The settings of this application's AI connector. The package's own settings (lifetimes, redirect allowlist, client metadata hosts,
+// throttles, see vendor/esoul-cz/laravel-ai-connector/config/ai-connector.php) keep their defaults for every key that is not set here.
+return [
+
+    /*
+    | Deploy-time switch, off by default. Turning it on in production is the client's written decision (docs/ai-connector.md). An
+    | admin can also switch the connector off at runtime (the "Connected assistants" page, `php artisan ai-connector:disable`).
+    */
+    'enabled' => (bool) env('AI_CONNECTOR_ENABLED', false),
+
+    /* The MCP endpoint (the connector URL is APP_URL + this path) and the prefix of the OAuth endpoints (authorize, token, register). */
+    'path' => env('AI_CONNECTOR_PATH', 'mcp'),
+    'oauth_path' => env('AI_CONNECTOR_OAUTH_PATH', 'oauth'),
+
+    /* A signed-out person at the authorize step goes here (a route name): the login of the admin panel. */
+    'login_route' => env('AI_CONNECTOR_LOGIN_ROUTE', 'filament.admin.auth.login'),
+
+    /* The consent screen is this application's page, resources/views/ai-connector/consent.blade.php. */
+    'consent' => [
+        'view' => 'ai-connector.consent',
+    ],
+
+    /* The gate that says who may connect and keep using an assistant; admins by default (AiConnectorServiceProvider). */
+    'ability' => 'ai-connector.use',
+
+    /* Tools that template layers add to the MCP server (class names, each extends ConnectorTool); their service providers fill it. */
+    'tools' => [],
+
+    /* Tool calls per minute, per access token and per user over all their assistants. */
+    'rate_limits' => [
+        'per_token_per_minute' => (int) env('AI_CONNECTOR_RATE_LIMIT', 60),
+        'per_user_per_minute' => (int) env('AI_CONNECTOR_RATE_LIMIT', 60) * 2,
+    ],
+
+    /* No tool, in any project, works on more records than this in one call. */
+    'limits' => [
+        'max_records_per_call' => 20,
+    ],
+
+    /* The audit log keeps no arguments, only their size and hash. `log_channel` is the channel of the structured log line per call. */
+    'audit' => [
+        'retention_days' => 90,
+        'log_channel' => env('AI_CONNECTOR_LOG_CHANNEL'),
+    ],
+
+];

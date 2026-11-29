@@ -1,0 +1,1 @@
+- [AI connector](docs/ai-connector.md): lets the client's Claude or ChatGPT read the application and propose changes (OAuth, consent, audit, switches); the [client guide](docs/client/ai-connector.md) is in Czech.

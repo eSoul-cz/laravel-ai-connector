@@ -1,0 +1,5 @@
+{
+    "require": {
+        "esoul-cz/laravel-ai-connector": "^0.1"
+    }
+}

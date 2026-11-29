@@ -1,0 +1,11 @@
+{
+    "sources": {
+        "ai-connector": {
+            "url": "@addon",
+            "ref": "main"
+        }
+    },
+    "layers": [
+        "ai-connector:laravel"
+    ]
+}
