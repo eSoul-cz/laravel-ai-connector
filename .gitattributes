@@ -11,3 +11,8 @@
 /CONTEXT.md export-ignore
 /GLOSSARY.md export-ignore
 /.gitattributes export-ignore
+/phpunit.xml export-ignore
+/phpstan.neon.dist export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/.gitignore export-ignore
+/CHANGELOG.md export-ignore

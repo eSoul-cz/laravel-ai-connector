@@ -9,6 +9,34 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-11-29: Guideline layer `ai-connector:laravel`
+
+Affects: addon `ai-connector` / guideline layer `ai-connector:laravel` (`guidelines/laravel/ai-connector.md`, the guideline source `ai-connector`).
+
+The rules for the code of a connector, ported from guidelines#23 and brought in line with ADR-0004: who may connect and at which level (`read`, `propose`), the authorization baseline the package owns, what a tool may never do and the architecture test that enforces it, drafts and pending revisions instead of live changes, images, personal data, the audit log without arguments, the switches and monitoring, the Laravel implementation (the package, the base tool, the layers, the hooks) and the tests (`actingAsConnector`). The addon's `core` layer adds the source to `esoul-guidelines.json` with `"url": "@addon"`. `source.json` accepts the installer `^0.7 || ^0.8`, because under 0.x a caret stops before the 0.8 that the templates render with.
+
+Migration: none for a project that takes the addon after this entry; `esoul-guidelines sync` copies the layer.
+
+### 2026-11-29: Addon `ai-connector`, layers `core`, `filament` and `nginx`
+
+Affects: addon `ai-connector` / layers `core`, `filament`, `nginx`; variants `laravel-filament`, `laravel-inertia-filament` and `laravel-cms` (`core`, `filament`) and `astro-cms` (`nginx`).
+
+The first delivery of everything a project owns around the package, with `laravel-cms` taking the base without content tools for now (the `cms` layer follows with the revisions and the block catalogue of the `laravel/cms` template layer):
+
+- `core`: the package requirement `^0.1`, `config/ai-connector.php` and its environment keys, `HasApiTokens` and the OAuth interface on `User` (slots `user-traits` and `user-interfaces`), `AiConnectorServiceProvider` (slot `providers`), the consent page in Czech and English, the audit log without arguments (size and hash, 90 days, `ai-connector:prune-audit`), the runtime switches (`ai-connector:disable` and `enable`, `block-user`, `revoke` for one client or all), rate limits per token and per user, `ConnectorTool` (ability `ai-connector.use`, by default admins; account state; level and effect checks; the audit around `handle()`; MCP annotations), the MCP server with `whoami`, `routes/ai-connector.php`, the test helpers (`actingAsConnector`), the architecture test of ADR-0004 Decision 8 with its allowlist `tests/Support/AiConnector/allowed-commands.json`, `docs/ai-connector.md`, the Czech client guide `docs/client/ai-connector.md` (linked from the README slot `addons`) and the guideline source.
+- `filament`: the "Connected assistants" page (a person lists and disconnects their own assistants; an admin sees everybody's, disconnects an assistant for every user, blocks a user, switches the whole connector).
+- `nginx` (`astro-cms`): the `/mcp`, `/oauth/` and `/.well-known/oauth-*` locations in the slot `php-locations`, and a note in the README for the path layout.
+
+Migration: none, no project has taken the addon yet. A project takes it with `bin/templates addon:apply`; the printed steps (Passport keys as a deploy secret, `php artisan migrate`, the client's written decision) follow.
+
+### 2026-11-29: Package `esoul-cz/laravel-ai-connector` 0.1.0
+
+Affects: addon `ai-connector` / package `esoul-cz/laravel-ai-connector` (first release, `0.1.0`).
+
+The protocol and token layer of ADR-0004 on `laravel/mcp` and Passport, with a Testbench suite: the discovery documents (protected resource and authorization server, RFC 9728 path insertion, `client_id_metadata_document_supported`, the scopes `read` and `propose`, `offline_access`, `none` as the token authentication method); client registration through Client ID Metadata Documents (allowlisted hosts, size limit, timeout, cache, no redirect to another host, https only) with Dynamic Client Registration as the fallback (redirect-URI allowlist with loopback for desktop clients, throttle, `ai-connector:prune-clients`); the authorize and token hardening (PKCE S256 only, `resource` equal to the MCP URL and stored with the token, `iss` in the authorization response, access tokens of 1 hour and refresh tokens of 30 days idle that rotate on every use, for its own grant, leaving the project's other Passport lifetimes alone, revocation checked on every request, `passport:purge` scheduled); the `ai-connector` guard (only tokens bound to the MCP URL from clients of the package; the project's `auth:api` tokens are refused there and its tokens here; scopes and level exposed through `AiConnector::accessToken()`); `AiConnector::route()` for the MCP endpoint (401 JSON with `WWW-Authenticate` whatever the `Accept` header); a configurable login route for guests at authorize and a consent view the project provides. The provider is auto-discovered and brings the routes and the migrations of the OAuth tables.
+
+Migration: none for a project that takes the addon; it requires `^0.1`. A Laravel application that does not come from a template follows the manual install in the README.
+
 ### 2026-11-29: Start the repository
 
 Affects: the repository (documentation only).
