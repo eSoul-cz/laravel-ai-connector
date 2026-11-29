@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+# Composer installs only the package (src/, composer.json, LICENSE, README.md); the addon, the guideline source and the
+# repository's own documentation and CI stay out of the download (ADR-0001).
+/layers export-ignore
+/guidelines export-ignore
+/addon.json export-ignore
+/docs export-ignore
+/tests export-ignore
+/Jenkinsfile export-ignore
+/CONTEXT.md export-ignore
+/GLOSSARY.md export-ignore
+/.gitattributes export-ignore
