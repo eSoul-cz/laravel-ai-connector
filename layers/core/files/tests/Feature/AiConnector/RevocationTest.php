@@ -213,12 +213,14 @@ final class RevocationTest extends TestCase
             $table->string('name');
             $table->string('provider')->nullable();
             $table->boolean('revoked');
+            $table->timestamps();
         });
         $schema->create('oauth_access_tokens', static function (Blueprint $table): void {
             $table->string('id')->primary();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->uuid('client_id');
             $table->boolean('revoked');
+            $table->timestamps();
         });
         $schema->create('oauth_refresh_tokens', static function (Blueprint $table): void {
             $table->string('id')->primary();

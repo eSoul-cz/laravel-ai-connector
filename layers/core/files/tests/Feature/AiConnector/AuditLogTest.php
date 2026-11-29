@@ -105,7 +105,8 @@ final class AuditLogTest extends TestCase
     public function test_a_failing_audit_write_is_reported_and_does_not_replace_the_result_of_the_tool(): void
     {
         Exceptions::fake();
-        app()->instance(ToolCallAuditLog::class, new class implements ToolCallAuditLog {
+        app()->instance(ToolCallAuditLog::class, new class implements ToolCallAuditLog
+        {
             public function record(ToolCallRecord $record): void
             {
                 throw new RuntimeException('the audit store is down');
