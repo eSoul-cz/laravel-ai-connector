@@ -41,7 +41,7 @@ final class AiConnector
      * JSON with the challenge, so a request without a token never reaches the MCP header checks). laravel/mcp's own
      * `WWW-Authenticate` middleware is taken off the route, because the package writes the challenge itself (with the scopes and,
      * for a bad token, `error="invalid_token"`). `Mcp::web()` also registers a GET and a DELETE route on the same URL (they answer
-     * 405); both get the switch and the guard as well, so the endpoint is invisible while off and closed to a stranger on every
+     * 405); both (of the same domain) get the switch and the guard as well, so the endpoint is invisible while off and closed to a stranger on every
      * method. More middleware can be added to the returned (POST) route.
      *
      * @param  class-string<Server>  $server
@@ -52,7 +52,12 @@ final class AiConnector
         self::protect($route);
 
         foreach (app(Router::class)->getRoutes()->getRoutes() as $other) {
-            if ($other !== $route && $other->uri() === $route->uri() && array_intersect(['GET', 'DELETE'], $other->methods()) !== []) {
+            if (
+                $other !== $route
+                && $other->uri() === $route->uri()
+                && $other->getDomain() === $route->getDomain()
+                && array_intersect(['GET', 'DELETE'], $other->methods()) !== []
+            ) {
                 self::protect($other);
             }
         }

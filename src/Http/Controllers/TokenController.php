@@ -46,7 +46,7 @@ final readonly class TokenController
         }
 
         try {
-            $clientIds = $this->clientIds($request);
+            $clientIds = $this->clientIds($psrRequest);
             $respond = fn (): ResponseInterface => $this->server->server->respondToAccessTokenRequest($psrRequest, $psrResponse);
             // Tokens are issued under the lock of the client, which the revocation of its connections takes as well.
             $response = $clientIds === [] ? $respond() : AiConnector::withClientLock($clientIds, $respond);
@@ -58,16 +58,18 @@ final readonly class TokenController
     }
 
     /**
-     * The row of the client the request names, to lock. A metadata client is resolved first, outside the transaction, because
-     * the resolver may fetch its document; the grant then finds it cached. An unknown client has no tokens: league refuses it
-     * without writing anything, so there is nothing to lock.
+     * The row of the client the request names, to lock: the client the grant will authenticate, found the way league finds it
+     * (`client_id` of the parsed body, else the user of an `Authorization: Basic` header; both trimmed), so a request cannot
+     * name one client to the lock and another to the grant. A metadata client is resolved first, outside the transaction,
+     * because the resolver may fetch its document; the grant then finds it cached. An unknown client has no tokens: league
+     * refuses it without writing anything, so there is nothing to lock.
      *
      * @return list<string>
      */
-    private function clientIds(Request $request): array {
-        $identifier = $request->input('client_id');
+    private function clientIds(ServerRequestInterface $request): array {
+        $identifier = $this->clientIdentifier($request);
 
-        if ( ! is_string($identifier) || $identifier === '') {
+        if ($identifier === '') {
             return [];
         }
 
@@ -78,5 +80,29 @@ final readonly class TokenController
         }
 
         return [$identifier];
+    }
+
+    private function clientIdentifier(ServerRequestInterface $request): string {
+        $body = $request->getParsedBody();
+        $value = is_array($body) ? ($body['client_id'] ?? '') : '';
+        $identifier = is_scalar($value) ? trim((string) $value) : '';
+
+        if ($identifier !== '') {
+            return $identifier;
+        }
+
+        $header = $request->getHeaderLine('Authorization');
+
+        if (stripos($header, 'Basic ') !== 0) {
+            return '';
+        }
+
+        $decoded = base64_decode(substr($header, 6), true);
+
+        if ($decoded === false || ! str_contains($decoded, ':')) {
+            return '';
+        }
+
+        return trim(explode(':', $decoded, 2)[0]);
     }
 }

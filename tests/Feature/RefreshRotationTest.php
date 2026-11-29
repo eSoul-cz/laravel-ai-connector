@@ -65,6 +65,26 @@ final class RefreshRotationTest extends TestCase
         self::assertSame($outside + 1, $inside);
     }
 
+    public function test_a_client_named_by_the_basic_header_is_locked_as_well(): void {
+        $this->connect($this->user());
+        $connection = DB::connection(Passport::client()->getConnectionName());
+        $outside = $connection->transactionLevel();
+        $inside = null;
+
+        Event::listen(AccessTokenCreated::class, static function () use ($connection, &$inside): void {
+            $inside = $connection->transactionLevel();
+        });
+
+        // league takes the client from the header when the body has none: the lock must follow the same rule.
+        $this->postJson(
+            '/oauth/token',
+            ['grant_type' => 'refresh_token', 'refresh_token' => $this->refreshToken, 'resource' => AiConnector::mcpUrl()],
+            ['Authorization' => 'Basic ' . base64_encode($this->clientId . ':')],
+        )->assertOk();
+
+        self::assertSame($outside + 1, $inside);
+    }
+
     public function test_the_client_lock_runs_its_callback_in_a_transaction_and_hands_back_the_result(): void {
         $connection = DB::connection(Passport::client()->getConnectionName());
         $outside = $connection->transactionLevel();

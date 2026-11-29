@@ -27,65 +27,59 @@ return new class extends Migration {
             });
         }
 
-        $created = [];
+        // Ownership is written down before each table is created: on MySQL CREATE TABLE commits at once, so a failure between
+        // the two steps would leave a table of this migration that `down()` does not know. A record without its table (the create
+        // failed) is harmless, and a re-run keeps the records it finds; a table that exists without a record is the
+        // application's and is never claimed.
+        $this->createUnlessExists('oauth_auth_codes', static function (Blueprint $table): void {
+            $table->char('id', 80)->primary();
+            $table->foreignId('user_id')->index();
+            $table->foreignUuid('client_id');
+            $table->text('scopes')->nullable();
+            $table->boolean('revoked');
+            $table->dateTime('expires_at')->nullable();
+        });
 
-        if ( ! Schema::hasTable('oauth_auth_codes')) {
-            Schema::create('oauth_auth_codes', static function (Blueprint $table): void {
-                $table->char('id', 80)->primary();
-                $table->foreignId('user_id')->index();
-                $table->foreignUuid('client_id');
-                $table->text('scopes')->nullable();
-                $table->boolean('revoked');
-                $table->dateTime('expires_at')->nullable();
-            });
-            $created[] = 'oauth_auth_codes';
+        $this->createUnlessExists('oauth_access_tokens', static function (Blueprint $table): void {
+            $table->char('id', 80)->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->foreignUuid('client_id');
+            $table->string('name')->nullable();
+            $table->text('scopes')->nullable();
+            $table->boolean('revoked');
+            $table->timestamps();
+            $table->dateTime('expires_at')->nullable();
+        });
+
+        $this->createUnlessExists('oauth_refresh_tokens', static function (Blueprint $table): void {
+            $table->char('id', 80)->primary();
+            $table->char('access_token_id', 80)->index();
+            $table->boolean('revoked');
+            $table->dateTime('expires_at')->nullable();
+        });
+
+        $this->createUnlessExists('oauth_clients', static function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->nullableMorphs('owner');
+            $table->string('name');
+            $table->string('secret')->nullable();
+            $table->string('provider')->nullable();
+            $table->text('redirect_uris');
+            $table->text('grant_types');
+            $table->boolean('revoked');
+            $table->timestamps();
+        });
+    }
+
+    /** @param  \Closure(Blueprint): void  $definition */
+    private function createUnlessExists(string $name, \Closure $definition): void {
+        if (Schema::hasTable($name)) {
+            return;
         }
 
-        if ( ! Schema::hasTable('oauth_access_tokens')) {
-            Schema::create('oauth_access_tokens', static function (Blueprint $table): void {
-                $table->char('id', 80)->primary();
-                $table->foreignId('user_id')->nullable()->index();
-                $table->foreignUuid('client_id');
-                $table->string('name')->nullable();
-                $table->text('scopes')->nullable();
-                $table->boolean('revoked');
-                $table->timestamps();
-                $table->dateTime('expires_at')->nullable();
-            });
-            $created[] = 'oauth_access_tokens';
-        }
+        DB::connection($this->getConnection())->table(self::OWNERSHIP)->insertOrIgnore(['table_name' => $name]);
 
-        if ( ! Schema::hasTable('oauth_refresh_tokens')) {
-            Schema::create('oauth_refresh_tokens', static function (Blueprint $table): void {
-                $table->char('id', 80)->primary();
-                $table->char('access_token_id', 80)->index();
-                $table->boolean('revoked');
-                $table->dateTime('expires_at')->nullable();
-            });
-            $created[] = 'oauth_refresh_tokens';
-        }
-
-        if ( ! Schema::hasTable('oauth_clients')) {
-            Schema::create('oauth_clients', static function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->nullableMorphs('owner');
-                $table->string('name');
-                $table->string('secret')->nullable();
-                $table->string('provider')->nullable();
-                $table->text('redirect_uris');
-                $table->text('grant_types');
-                $table->boolean('revoked');
-                $table->timestamps();
-            });
-            $created[] = 'oauth_clients';
-        }
-
-        if ($created !== []) {
-            DB::connection($this->getConnection())->table(self::OWNERSHIP)->insert(array_map(
-                static fn (string $table): array => ['table_name' => $table],
-                $created,
-            ));
-        }
+        Schema::create($name, $definition);
     }
 
     public function down(): void {

@@ -9,6 +9,7 @@ use ESoul\LaravelAiConnector\AiConnector;
 use ESoul\LaravelAiConnector\Auth\ConnectorAccessToken;
 use ESoul\LaravelAiConnector\Auth\ConnectorGuard;
 use ESoul\LaravelAiConnector\Http\Middleware\AuthenticateConnector;
+use ESoul\LaravelAiConnector\Tests\Fixtures\TestServer;
 use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Http\Request;
@@ -142,6 +143,16 @@ final class GuardTest extends TestCase
             $this->call($verb, '/mcp')->assertNotFound();
             config(['ai-connector.enabled' => true]);
         }
+    }
+
+    public function test_a_route_with_the_same_path_on_another_domain_is_left_alone(): void {
+        $router = $this->laravel()->make(Router::class);
+        $foreign = $router->get('mcp', static fn (): string => 'foreign')->domain('other.test');
+
+        AiConnector::route(TestServer::class);
+
+        self::assertNotContains('ai-connector.enabled', (array) ($foreign->action['middleware'] ?? []));
+        self::assertNotContains('ai-connector.auth', (array) ($foreign->action['middleware'] ?? []));
     }
 
     public function test_the_package_leaves_the_challenge_resolver_of_other_mcp_servers_alone(): void {

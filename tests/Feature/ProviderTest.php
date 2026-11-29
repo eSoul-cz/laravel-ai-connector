@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace ESoul\LaravelAiConnector\Tests\Feature;
 
+use Closure;
 use ESoul\LaravelAiConnector\AiConnectorServiceProvider;
 use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -73,6 +76,60 @@ final class ProviderTest extends TestCase
             self::assertFalse(Schema::hasTable($table), $table);
         }
         self::assertFalse(Schema::hasTable('ai_connector_owned_tables'));
+    }
+
+    public function test_ownership_is_written_down_before_a_table_is_created_and_a_retry_keeps_it(): void {
+        $tables = ['oauth_auth_codes', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_clients'];
+        $file = __DIR__ . '/../../database/migrations/2026_11_29_000001_create_oauth_tables.php';
+
+        $this->migrate($file, 'down');
+
+        // The application had its own authorization codes table; an earlier run of the migration died right after it recorded
+        // the clients table, before the table existed.
+        Schema::create('oauth_auth_codes', static function (Blueprint $table): void {
+            $table->char('id', 80)->primary();
+        });
+        Schema::create('ai_connector_owned_tables', static function (Blueprint $table): void {
+            $table->string('table_name')->primary();
+        });
+        DB::table('ai_connector_owned_tables')->insert(['table_name' => 'oauth_clients']);
+
+        $statements = [];
+        DB::listen(static function (QueryExecuted $query) use (&$statements): void {
+            $statements[] = strtolower($query->sql . ' ' . implode(' ', array_map(static fn (mixed $binding): string => is_scalar($binding) ? (string) $binding : '', $query->bindings)));
+        });
+
+        $this->migrate($file);
+
+        foreach (['oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_clients'] as $table) {
+            $record = $this->firstStatement($statements, fn (string $sql): bool => str_contains($sql, 'ai_connector_owned_tables') && str_starts_with($sql, 'insert') && str_ends_with($sql, ' ' . $table), $table);
+            $create = $this->firstStatement($statements, static fn (string $sql): bool => str_starts_with($sql, 'create table') && str_contains($sql, '"' . $table . '"'), $table);
+
+            self::assertLessThan($create, $record, "{$table} is recorded before it is created");
+        }
+
+        self::assertEqualsCanonicalizing(['oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_clients'], DB::table('ai_connector_owned_tables')->pluck('table_name')->all());
+
+        $this->migrate($file, 'down');
+
+        self::assertTrue(Schema::hasTable('oauth_auth_codes'), 'the table of the application stays');
+        foreach (array_diff($tables, ['oauth_auth_codes']) as $table) {
+            self::assertFalse(Schema::hasTable($table), $table);
+        }
+    }
+
+    /**
+     * @param  list<string>  $statements
+     * @param  Closure(string): bool  $matches
+     */
+    private function firstStatement(array $statements, Closure $matches, string $table): int {
+        foreach ($statements as $index => $sql) {
+            if ($matches($sql)) {
+                return $index;
+            }
+        }
+
+        self::fail("No statement for {$table}.");
     }
 
     public function test_the_provider_is_discoverable_by_composer(): void {
