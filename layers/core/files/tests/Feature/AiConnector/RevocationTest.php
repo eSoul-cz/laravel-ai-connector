@@ -261,6 +261,7 @@ final class RevocationTest extends TestCase
         self::assertContains('passport_test', $begun, 'the transaction is on the connection of Passport');
         self::assertSame(0, $passport->table('oauth_access_tokens')->where('revoked', 1)->count(), 'the first write was rolled back with the second');
         self::assertSame(0, $passport->table('oauth_auth_codes')->where('revoked', 1)->count());
+        self::assertSame(0, $passport->table('oauth_refresh_tokens')->where('revoked', 1)->count(), 'the refresh token is untouched');
     }
 
     private function admin(): User

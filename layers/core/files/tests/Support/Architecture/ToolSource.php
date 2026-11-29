@@ -76,7 +76,7 @@ final readonly class ToolSource
                 continue;
             }
 
-            // `\file_put_contents(` is one T_NAME_FULLY_QUALIFIED token and `eval(` is T_EVAL: neither is a T_STRING.
+            // Function names are case-insensitive in PHP: they are compared in lower case. `\file_put_contents(` is one T_NAME_FULLY_QUALIFIED token and `eval(` is T_EVAL: neither is a T_STRING.
             if ( ! $token->is([T_STRING, T_NAME_FULLY_QUALIFIED, T_EVAL]) || $next?->text !== '(') {
                 continue;
             }
@@ -87,7 +87,7 @@ final readonly class ToolSource
                 $receiver = $tokens[$index - 2] ?? null;
                 $calls[] = ['kind' => 'static', 'name' => $token->text, 'receiver' => $receiver instanceof PhpToken ? ltrim($receiver->text, '\\') : null, 'line' => $token->line];
             } elseif ( ! $previous?->is([T_FUNCTION, T_NEW, T_ATTRIBUTE])) {
-                $calls[] = ['kind' => 'function', 'name' => ltrim($token->text, '\\'), 'receiver' => null, 'line' => $token->line];
+                $calls[] = ['kind' => 'function', 'name' => strtolower(ltrim($token->text, '\\')), 'receiver' => null, 'line' => $token->line];
             }
         }
 

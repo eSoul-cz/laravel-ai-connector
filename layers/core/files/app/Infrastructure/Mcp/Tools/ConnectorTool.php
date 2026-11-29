@@ -96,7 +96,7 @@ abstract class ConnectorTool extends Tool
 
             return Response::error('The input was refused, nothing was changed: ' . implode(' ', $exception->validator->errors()->all()));
         } catch (Throwable $exception) {
-            report($exception);
+            $this->reportSafely($exception);
             $status = ToolCallStatus::Failed;
             $detail = $exception::class;
 
@@ -123,8 +123,18 @@ abstract class ConnectorTool extends Tool
                     calledAt: $startedAt,
                 ));
             } catch (Throwable $auditFailure) {
-                report($auditFailure);
+                $this->reportSafely($auditFailure);
             }
+        }
+    }
+
+    /** A broken reporter (a logger that cannot write) must not replace the result of a call that has happened. */
+    private function reportSafely(Throwable $failure): void
+    {
+        try {
+            report($failure);
+        } catch (Throwable) {
+            // Nothing is left to report to: the response of the tool is what matters.
         }
     }
 

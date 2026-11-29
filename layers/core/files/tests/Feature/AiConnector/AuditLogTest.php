@@ -11,11 +11,14 @@ use App\Domain\AiConnector\ConnectorLevel;
 use App\Infrastructure\Models\ConnectorToolCall;
 use App\Infrastructure\Models\User;
 use DateTimeInterface;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 use Tests\Support\AiConnector\InteractsWithConnector;
 use Tests\Support\AiConnector\ProposeProbeTool;
 use Tests\TestCase;
@@ -119,6 +122,43 @@ final class AuditLogTest extends TestCase
         self::assertFalse($this->connectorCallFailed($response));
         self::assertSame('proposed', $response->json('result.content.0.text'));
         Exceptions::assertReported(static fn (RuntimeException $exception): bool => $exception->getMessage() === 'the audit store is down');
+    }
+
+    public function test_a_failing_report_of_a_failing_audit_write_does_not_replace_the_result_of_the_tool(): void
+    {
+        app()->instance(ToolCallAuditLog::class, new class implements ToolCallAuditLog
+        {
+            public function record(ToolCallRecord $record): void
+            {
+                throw new RuntimeException('the audit store is down');
+            }
+        });
+        // The reporter itself is broken (a logger that cannot write): reporting must not escape the call.
+        app()->instance(ExceptionHandler::class, new class implements ExceptionHandler
+        {
+            public function report(Throwable $e): void
+            {
+                throw new RuntimeException('the logger is down');
+            }
+
+            public function shouldReport(Throwable $e): bool
+            {
+                return true;
+            }
+
+            public function render($request, Throwable $e): Response
+            {
+                return new Response('', 500);
+            }
+
+            public function renderForConsole($output, Throwable $e): void {}
+        });
+        $this->actingAsConnector(User::factory()->create(['is_admin' => true]), ConnectorLevel::Propose);
+
+        $response = $this->callConnectorTool('probe', ['text' => 'a page'])->assertOk();
+
+        self::assertFalse($this->connectorCallFailed($response));
+        self::assertSame('proposed', $response->json('result.content.0.text'));
     }
 
     public function test_a_refused_call_is_recorded_too(): void
