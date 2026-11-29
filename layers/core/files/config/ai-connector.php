@@ -27,7 +27,7 @@ return [
     /* The gate that says who may connect and keep using an assistant; admins by default (AiConnectorServiceProvider). */
     'ability' => 'ai-connector.use',
 
-    /* Tools that template layers add to the MCP server (class names, each extends ConnectorTool); their service providers fill it. */
+    /* Tools outside app/Infrastructure/Mcp/Tools (class names, each extends ConnectorTool). The server offers the tools of that directory by itself. */
     'tools' => [],
 
     /* Tool calls per minute, per access token and per user over all their assistants. */

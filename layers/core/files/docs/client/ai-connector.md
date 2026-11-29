@@ -45,6 +45,8 @@ Asistent **jen navrhuje**. Cokoli, co změní existující obsah, se nejprve ulo
 
 Asistent pracuje pod vaším účtem a má jen vaše oprávnění. Přijdete-li o přístup do administrace, přestane fungovat i váš asistent, a to okamžitě. Každé volání aplikace zaznamená: kdo, který asistent, jaký nástroj, kdy a s jakým výsledkem. Záznam neobsahuje text, který asistent poslal, jen jeho velikost a otisk, a uchovává se 90 dnů.
 
+<!-- @esoul-slot ai-connector-guide -->
+
 ## Zacházení s návrhy
 
 - Návrh změny existujícího obsahu čeká v administraci, dokud ho někdo nepotvrdí nebo nezamítne. Do webu se nedostane, dokud ho nepotvrdíte a web nezveřejníte.
