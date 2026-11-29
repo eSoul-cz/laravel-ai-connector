@@ -14,7 +14,7 @@ Asistent **jen navrhuje**. Cokoli, co změní existující obsah, se nejprve ulo
 - adresu konektoru. Najdete ji v administraci na stránce **Připojení asistenti**; končí `/mcp` (například `https://vase-domena.example/mcp`),
 - Claude (claude.ai nebo aplikace Claude) nebo ChatGPT. Vlastní konektory nejsou dostupné ve všech tarifech:
   - **Claude**: vlastní konektory jsou ve všech tarifech (v bezplatném jeden). V týmových a firemních tarifech (Team, Enterprise) je přidává vlastník organizace.
-  - **ChatGPT**: vlastní MCP konektory vyžadují zapnutý vývojářský režim. Akce, které něco navrhují, umí tarify Business a Enterprise/Edu, kde režim zapíná správce organizace; v tarifu Pro konektor jen čte. Konektory fungují ve webové verzi.
+  - **ChatGPT**: vlastní MCP servery se přidávají v **Plugins** a nevyžadují vývojářský režim (ten potřebuje jen starší postup, viz níže). Akce, které něco navrhují, umí tarify Business a Enterprise/Edu, kde vlastní servery vytvářejí a zveřejňují správci organizace; v tarifu Pro konektor jen čte. Konektory fungují ve webové verzi.
   - Podmínky se u poskytovatelů mění, aktuální najdete v jejich nápovědě.
 
 ## Claude
@@ -27,10 +27,13 @@ Asistent **jen navrhuje**. Cokoli, co změní existující obsah, se nejprve ulo
 
 ## ChatGPT
 
-1. Otevřete **Nastavení → Aplikace a konektory** (s vývojářským režimem) a vytvořte nový konektor.
-2. Zadejte adresu konektoru a jako způsob přihlášení zvolte OAuth.
-3. Přihlaste se do administrace, zvolte úroveň (**Jen číst** nebo **Číst a navrhovat změny**) a potvrďte **Povolit**.
-4. Konektor zapněte v rozhovoru. Změní-li se nástroje konektoru, správce organizace musí v ChatGPT konektor obnovit.
+1. Otevřete **Plugins**, klikněte na tlačítko plus a zvolte **Add custom MCP server**. Vývojářský režim zapínat nemusíte, jen potvrdíte upozornění na rizika u každého přidávaného serveru.
+2. Zadejte název a adresu konektoru a jako způsob přihlášení zvolte OAuth.
+3. Potvrďte upozornění (**I understand and want to continue**) a konektor vytvořte (**Create as a plugin**). ChatGPT zobrazí nástroje, které konektor nabízí.
+4. Přihlaste se do administrace, zvolte úroveň (**Jen číst** nebo **Číst a navrhovat změny**) a potvrďte **Povolit**.
+5. Konektor zapněte v rozhovoru. Změní-li se nástroje konektoru, správce organizace musí v ChatGPT konektor obnovit.
+
+Starší postup (zastaralý; použijte ho jen tehdy, když váš ChatGPT stránku **Plugins** s přidáním vlastního MCP serveru ještě nemá): zapněte vývojářský režim, v **Nastavení → Aplikace a konektory** (správce organizace v **Workspace settings → Apps**) zvolte **Create** a pokračujte stejně od druhého kroku.
 
 ## Co asistent může a nemůže
 
