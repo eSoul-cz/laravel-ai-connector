@@ -46,7 +46,8 @@ final class ListPagesTool extends CmsTool
             'limit' => ['nullable', 'integer', 'min:1', 'max:' . $maximum],
             'offset' => ['nullable', 'integer', 'min:0'],
         ]);
-        $limit = $request->integer('limit', $maximum);
+        // `integer()` turns an explicit null into 0, which is no limit: null, like a missing key, means the maximum.
+        $limit = $request->integer('limit') ?: $maximum;
         $offset = $request->integer('offset');
 
         $pages = QueryBus::execute(new ListPagesQuery());

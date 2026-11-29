@@ -126,6 +126,22 @@ final class ReadToolsTest extends CmsToolTestCase
         self::assertCount(1, $this->structured($this->callConnectorTool('list_revisions', ['page_id' => $page->id, 'limit' => 1]))['revisions']);
     }
 
+    public function test_a_limit_of_null_is_the_default_limit(): void
+    {
+        config()->set('ai-connector.limits.max_records_per_call', 2);
+        $admin = $this->connect(ConnectorLevel::Read);
+        $page = PageFixtures::page('about', 'About');
+        PageFixtures::page('contact', 'Contact');
+        CommandBus::dispatch(new ProposePageRevisionCommand($page->id, ['title' => 'Proposed'], $admin, 'Claude'));
+
+        $pages = $this->structured($this->callConnectorTool('list_pages', ['limit' => null]));
+        $revisions = $this->structured($this->callConnectorTool('list_revisions', ['page_id' => $page->id, 'limit' => null]));
+
+        self::assertSame(['about', 'contact'], array_column($pages['pages'], 'slug'));
+        self::assertFalse($pages['has_more']);
+        self::assertCount(2, $revisions['revisions']);
+    }
+
     public function test_list_revisions_of_a_page_that_does_not_exist_is_an_error(): void
     {
         $this->connect(ConnectorLevel::Read);

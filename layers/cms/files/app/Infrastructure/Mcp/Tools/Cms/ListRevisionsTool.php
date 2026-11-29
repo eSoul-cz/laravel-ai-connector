@@ -49,7 +49,8 @@ final class ListRevisionsTool extends CmsTool
             'limit' => ['nullable', 'integer', 'min:1', 'max:' . $maximum],
         ]);
         $pageId = $request->integer('page_id');
-        $limit = $request->integer('limit', min(self::DEFAULT_LIMIT, $maximum));
+        // `integer()` turns an explicit null into 0 (below the minimum): null, like a missing key, means the default.
+        $limit = $request->integer('limit') ?: min(self::DEFAULT_LIMIT, $maximum);
 
         $revisions = QueryBus::execute(new ListPageRevisionsQuery($pageId, $limit));
 

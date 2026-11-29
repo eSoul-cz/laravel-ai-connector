@@ -95,6 +95,17 @@ final class WriteToolsTest extends CmsToolTestCase
         self::assertSame(0, Page::query()->count());
     }
 
+    public function test_create_draft_page_accepts_an_empty_list_of_blocks(): void
+    {
+        $this->connect();
+
+        $result = $this->structured($this->callConnectorTool('create_draft_page', ['title' => 'Empty', 'slug' => 'empty', 'blocks' => []]));
+
+        self::assertSame([], Page::query()->findOrFail($result['page_id'])->blocks);
+        self::assertStringContainsString('blocks', $this->refusal($this->callConnectorTool('create_draft_page', ['title' => 'T', 'slug' => 't', 'blocks' => null])));
+        self::assertStringContainsString('blocks', $this->refusal($this->callConnectorTool('create_draft_page', ['title' => 'T', 'slug' => 't', 'blocks' => ['not a block']])));
+    }
+
     public function test_propose_page_revision_is_a_pending_revision_and_the_page_is_not_written(): void
     {
         $admin = $this->connect();

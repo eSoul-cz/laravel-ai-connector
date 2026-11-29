@@ -50,7 +50,7 @@ final class CreateDraftPageTool extends CmsTool
             'title' => ['required', 'string'],
             'slug' => ['required', 'string'],
             'description' => ['nullable', 'string'],
-            'blocks' => ['required', 'array'],
+            'blocks' => ['present', 'array'],
             'blocks.*' => ['array'],
         ]);
 
