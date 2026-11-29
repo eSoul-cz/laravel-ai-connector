@@ -11,17 +11,17 @@ use App\Domain\AiConnector\ConnectorLevel;
 use App\Infrastructure\Models\ConnectorToolCall;
 use App\Infrastructure\Models\User;
 use DateTimeInterface;
-use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 use Tests\Support\AiConnector\InteractsWithConnector;
 use Tests\Support\AiConnector\ProposeProbeTool;
 use Tests\TestCase;
+use Throwable;
 
 final class AuditLogTest extends TestCase
 {

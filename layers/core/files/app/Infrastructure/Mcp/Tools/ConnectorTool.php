@@ -128,16 +128,6 @@ abstract class ConnectorTool extends Tool
         }
     }
 
-    /** A broken reporter (a logger that cannot write) must not replace the result of a call that has happened. */
-    private function reportSafely(Throwable $failure): void
-    {
-        try {
-            report($failure);
-        } catch (Throwable) {
-            // Nothing is left to report to: the response of the tool is what matters.
-        }
-    }
-
     /** @return array<string, mixed> */
     public function annotations(): array
     {
@@ -159,6 +149,16 @@ abstract class ConnectorTool extends Tool
     protected function touched(string $kind, int|string ...$ids): void
     {
         $this->touched[$kind] = array_values([...($this->touched[$kind] ?? []), ...$ids]);
+    }
+
+    /** A broken reporter (a logger that cannot write) must not replace the result of a call that has happened. */
+    private function reportSafely(Throwable $failure): void
+    {
+        try {
+            report($failure);
+        } catch (Throwable) {
+            // Nothing is left to report to: the response of the tool is what matters.
+        }
     }
 
     private function isError(Response|ResponseFactory $response): bool
