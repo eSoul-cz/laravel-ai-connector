@@ -1,0 +1,18 @@
+# AI connector (addon `ai-connector`): the MCP endpoint, the OAuth endpoints and the discovery documents (RFC 9728 and 8414, served at the origin).
+# The application checks every token itself. If /admin is restricted by IP, these paths stay open to the assistants: they call from their cloud.
+location ~ ^/(mcp|oauth)(/|$)|^/\.well-known/oauth- {
+    fastcgi_pass example-project-be;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /var/www/public/index.php;
+    fastcgi_hide_header X-Powered-By;
+    fastcgi_param HTTP_X_FORWARDED_PROTO $http_x_forwarded_proto;
+    fastcgi_param HTTP_X_FORWARDED_FOR $http_x_forwarded_for;
+
+    set $custom_https off;
+    if ($http_x_forwarded_proto = 'https') {
+        set $custom_https on;
+    }
+    fastcgi_param HTTPS $custom_https;
+
+    fastcgi_read_timeout 300;
+}
