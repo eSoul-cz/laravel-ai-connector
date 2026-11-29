@@ -1,0 +1,7 @@
+{
+    "commands": [
+        "App\\Domain\\CQRS\\Command\\Cms\\CreateDraftPageCommand",
+        "App\\Domain\\CQRS\\Command\\Cms\\ProposePageRevisionCommand",
+        "App\\Domain\\CQRS\\Command\\Cms\\RestorePageRevisionCommand"
+    ]
+}

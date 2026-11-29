@@ -9,6 +9,21 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-11-29: Addon layer `cms`: the content tools of `laravel-cms`
+
+Affects: addon `ai-connector` / layer `cms` (variant `laravel-cms`, after `core` and `filament`); layer `core` (the server offers the tools of the tools directory, the guide gains the slot `ai-connector-guide`).
+
+The content tools of ADR-0004 Decision 9, on the revisions, drafts and block catalogue of the `laravel/cms` template layer (app-templates#10), as project classes in `app/Infrastructure/Mcp/Tools/Cms` that extend `ConnectorTool` through `CmsTool`:
+
+- read: `list_pages` (paged by `ai-connector.limits.max_records_per_call`), `get_page` (with the pending revision apart from the live content), `list_block_types`, `list_revisions`;
+- propose: `create_draft_page` (`CreateDraftPageCommand`: unpublished, never the home page), `propose_page_revision` (`ProposePageRevisionCommand`: one pending revision per page, never written to `pages`), `restore_revision` (`RestorePageRevisionCommand` with the source Assistant: always a pending revision).
+
+The assistant's name passed to the commands is the OAuth client name of the connection. The `blocks` of the input schemas is `BlockCatalogue::blocksJsonSchema()`; the problems of `InvalidPageContent` come back as a tool error that lists them all, with nothing saved; an argument a tool does not have (`is_published`, `is_home`, `sort`, `noindex`, `og_image`) is refused by name. There is no tool to approve, reject, publish, delete, change settings, upload an image or read form submissions. The three commands are added to `tests/Support/AiConnector/allowed-commands.json` (merge); the Czech client guide gets its part on pages, drafts and pending changes in the slot `ai-connector-guide`; `docs/ai-connector-cms.md` lists the tools and what they return; feature tests cover every tool (read and propose levels, refusal of a read only connection, pending revisions not exported, no publish, delete or settings tool, problems surfaced, no page text in the audit log).
+
+`core` changes with it: `ConnectorServer` offers every concrete tool class in `app/Infrastructure/Mcp/Tools` by itself, next to `whoami` and the config key `ai-connector.tools`, because two layers of one variant may not insert into the `providers` slot that `core` uses; `docs/client/ai-connector.md` gets the slot line `<!-- @esoul-slot ai-connector-guide -->` before "Zacházení s návrhy".
+
+Migration: none for a project that takes the addon after this entry. A `laravel-cms` project that took `core` and `filament` earlier first updates to the `laravel/cms` revisions layer (app-templates#10), then re-applies the addon; if its `docs/client/ai-connector.md` has no slot line it adds `<!-- @esoul-slot ai-connector-guide -->` before the section "Zacházení s návrhy" (the insert is then made by `addon:apply`), and the update skill brings the changed `ConnectorServer` (tool discovery).
+
 ### 2026-11-29: Guideline layer `ai-connector:laravel`
 
 Affects: addon `ai-connector` / guideline layer `ai-connector:laravel` (`guidelines/laravel/ai-connector.md`, the guideline source `ai-connector`).

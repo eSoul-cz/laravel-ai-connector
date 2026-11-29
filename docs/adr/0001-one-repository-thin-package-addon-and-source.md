@@ -83,7 +83,10 @@ Where the pieces live:
      - the guideline source in `esoul-guidelines.json`, with `"url": "@addon"`.
    - `filament`, for the Filament variants: the connections page (list, revoke, the admin's global switch). The panel
      discovers it from `app/Infrastructure/Filament/Pages`, so no slot is needed.
-   - `cms`, for `laravel-cms`: the content tools.
+   - `cms`, for `laravel-cms`: the content tools, as files in `app/Infrastructure/Mcp/Tools/Cms`. `ConnectorServer` offers every
+     tool class of `app/Infrastructure/Mcp/Tools` by itself (the directory the architecture test reads), because a second layer
+     may not insert into the `providers` slot that `core` uses. The layer adds its part of the client guide in the slot
+     `ai-connector-guide` of the guide that `core` ships.
    - `nginx`, for `astro-cms`: the connector's locations in the `php-locations` slot.
 
 4. **The first delivery declares `laravel-cms`, `laravel-filament`, `laravel-inertia-filament` and `astro-cms`.**

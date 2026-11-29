@@ -1,10 +1,10 @@
 {
     "name": "ai-connector",
-    "description": "The AI connector: the client's own Claude or ChatGPT reads the application and proposes changes that a person accepts (a remote MCP server with OAuth 2.1). The package esoul-cz/laravel-ai-connector serves the protocol and token layer; the addon brings the consent page, the audit log, the switches, the rate limits, the base tool, the MCP server with whoami, the connections page of the Filament admin, the client guide, the guideline source ai-connector and, for the astro-cms root, the nginx locations of the connector.",
+    "description": "The AI connector: the client's own Claude or ChatGPT reads the application and proposes changes that a person accepts (a remote MCP server with OAuth 2.1). The package esoul-cz/laravel-ai-connector serves the protocol and token layer; the addon brings the consent page, the audit log, the switches, the rate limits, the base tool, the MCP server with whoami, the connections page of the Filament admin, for laravel-cms the content tools (pages, block types, drafts, proposed revisions), the client guide, the guideline source ai-connector and, for the astro-cms root, the nginx locations of the connector.",
     "variants": {
         "laravel-filament": ["core", "filament"],
         "laravel-inertia-filament": ["core", "filament"],
-        "laravel-cms": ["core", "filament"],
+        "laravel-cms": ["core", "filament", "cms"],
         "astro-cms": ["nginx"]
     },
     "steps": [
