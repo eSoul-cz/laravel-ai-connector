@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace ESoul\LaravelAiConnector\Tests\Feature;
 
 use ESoul\LaravelAiConnector\AiConnectorServiceProvider;
+use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +20,59 @@ final class ProviderTest extends TestCase
 {
     public function test_the_guard_is_configured_on_the_users_provider(): void {
         self::assertSame(['driver' => 'ai-connector', 'provider' => 'users'], config('auth.guards.ai-connector'));
+    }
+
+    /** @param  array<string, mixed>  $configuration */
+    private function guardProvider(array $configuration): mixed {
+        config(['auth.guards.ai-connector' => null, ...$configuration]);
+
+        $provider = new AiConnectorServiceProvider($this->laravel());
+        new ReflectionMethod($provider, 'registerGuardConfiguration')->invoke($provider);
+
+        return config('auth.guards.ai-connector.provider');
+    }
+
+    public function test_the_guard_finds_users_in_the_provider_of_the_guard_that_approves_connections(): void {
+        $staff = ['auth.guards.staff' => ['driver' => 'session', 'provider' => 'staff_users'], 'auth.providers.staff_users' => ['driver' => 'eloquent', 'model' => User::class]];
+
+        // The token holds only an id: another provider could give it to another person.
+        self::assertSame('staff_users', $this->guardProvider([...$staff, 'ai-connector.web_guard' => 'staff']));
+        self::assertSame('staff_users', $this->guardProvider([...$staff, 'ai-connector.web_guard' => null, 'auth.defaults.guard' => 'staff']));
+        self::assertSame('users', $this->guardProvider([...$staff, 'ai-connector.web_guard' => null, 'auth.defaults.guard' => 'web']));
+        self::assertSame('other', $this->guardProvider([...$staff, 'ai-connector.web_guard' => 'staff', 'ai-connector.user_provider' => 'other']));
+    }
+
+    public function test_rolling_back_drops_only_the_tables_the_migration_created(): void {
+        $tables = ['oauth_auth_codes', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_clients'];
+        $file = __DIR__ . '/../../database/migrations/2026_11_29_000001_create_oauth_tables.php';
+
+        // The database of this test had no OAuth tables: the migration created them and owns all four.
+        self::assertEqualsCanonicalizing($tables, DB::table('ai_connector_owned_tables')->pluck('table_name')->all());
+
+        // An application that used Passport first owns none of them, and keeps them (and their rows) when the migration is rolled back.
+        DB::table('ai_connector_owned_tables')->delete();
+        $this->migrate($file, 'down');
+        foreach ($tables as $table) {
+            self::assertTrue(Schema::hasTable($table), $table);
+        }
+        self::assertFalse(Schema::hasTable('ai_connector_owned_tables'));
+
+        // Running it over those tables records no ownership, so the next rollback still leaves them.
+        $this->migrate($file);
+        self::assertSame(0, DB::table('ai_connector_owned_tables')->count());
+        $this->migrate($file, 'down');
+        self::assertTrue(Schema::hasTable('oauth_clients'));
+
+        // Where the migration creates the tables itself, the rollback removes them.
+        foreach ($tables as $table) {
+            Schema::dropIfExists($table);
+        }
+        $this->migrate($file);
+        $this->migrate($file, 'down');
+        foreach ($tables as $table) {
+            self::assertFalse(Schema::hasTable($table), $table);
+        }
+        self::assertFalse(Schema::hasTable('ai_connector_owned_tables'));
     }
 
     public function test_the_provider_is_discoverable_by_composer(): void {
@@ -62,10 +117,10 @@ final class ProviderTest extends TestCase
         self::assertTrue(Schema::hasColumn('oauth_clients', 'metadata_url'));
     }
 
-    private function migrate(string $file): void {
+    private function migrate(string $file, string $method = 'up'): void {
         $migration = require $file;
         self::assertInstanceOf(Migration::class, $migration);
-        new ReflectionMethod($migration, 'up')->invoke($migration);
+        new ReflectionMethod($migration, $method)->invoke($migration);
     }
 
     public function test_the_config_and_the_migrations_can_be_published(): void {

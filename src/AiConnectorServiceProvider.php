@@ -27,7 +27,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
-use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\ResourceServer;
@@ -62,9 +61,6 @@ final class AiConnectorServiceProvider extends ServiceProvider
         $this->registerRateLimiters();
         $this->registerSchedule();
 
-        // The 401 of /mcp points at the protected-resource document of this package (RFC 9728).
-        AddWwwAuthenticateHeader::resolveResourceMetadataUrlUsing(static fn (): string => AiConnector::resourceMetadataUrl());
-
         if ($this->app->runningInConsole()) {
             $this->commands([PruneClientsCommand::class]);
 
@@ -78,9 +74,26 @@ final class AiConnectorServiceProvider extends ServiceProvider
             return;
         }
 
-        $provider = config('ai-connector.user_provider') ?? config('auth.guards.web.provider') ?? 'users';
+        config()->set('auth.guards.' . AiConnector::GUARD, ['driver' => AiConnector::GUARD, 'provider' => $this->userProvider()]);
+    }
 
-        config()->set('auth.guards.' . AiConnector::GUARD, ['driver' => AiConnector::GUARD, 'provider' => is_string($provider) ? $provider : 'users']);
+    /**
+     * The provider that finds the user of a token: `user_provider`, else the provider of the guard the person approved the
+     * connection with (`web_guard`, or the default guard). A token holds only the user's id, so it must be looked up in the
+     * provider the approving guard used, or an id could name another person in another provider.
+     */
+    private function userProvider(): string {
+        $configured = config('ai-connector.user_provider');
+
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        $guard = config('ai-connector.web_guard');
+        $guard = is_string($guard) && $guard !== '' ? $guard : config('auth.defaults.guard', 'web');
+        $provider = is_string($guard) ? config('auth.guards.' . $guard . '.provider') : null;
+
+        return is_string($provider) && $provider !== '' ? $provider : 'users';
     }
 
     private function registerServices(): void {

@@ -13,11 +13,13 @@ use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 use Laravel\Mcp\Server\Middleware\ValidateMcpHeaders;
 use Laravel\Passport\Passport;
+use ReflectionProperty;
 
 final class GuardTest extends TestCase
 {
@@ -109,10 +111,11 @@ final class GuardTest extends TestCase
         self::assertStringContainsString('scope="read propose"', $header);
         self::assertSame(1, substr_count($header, 'Bearer'));
 
-        $post = collect($this->laravel()->make('router')->getRoutes()->getRoutes())
+        $router = $this->laravel()->make(Router::class);
+        $post = collect($router->getRoutes()->getRoutes())
             ->first(static fn (Route $candidate): bool => $candidate->uri() === 'mcp' && in_array('POST', $candidate->methods(), true));
         self::assertNotNull($post);
-        $middleware = $this->laravel()->make('router')->gatherRouteMiddleware($post);
+        $middleware = $router->gatherRouteMiddleware($post);
 
         self::assertSame(['ai-connector.enabled', 'ai-connector.auth'], array_slice((array) $post->action['middleware'], 0, 2));
         self::assertNotContains(AddWwwAuthenticateHeader::class, $middleware);
@@ -121,6 +124,30 @@ final class GuardTest extends TestCase
             (int) array_search(ValidateMcpHeaders::class, $middleware, true),
             (int) array_search(AuthenticateConnector::class, $middleware, true),
         );
+    }
+
+    public function test_the_get_and_delete_routes_of_the_endpoint_are_behind_the_switch_and_the_guard(): void {
+        $token = $this->connect($this->user());
+
+        foreach (['GET', 'DELETE'] as $verb) {
+            $this->forgetGuards();
+            $this->call($verb, '/mcp')->assertUnauthorized()->assertJsonPath('error', 'unauthorized');
+
+            // Authenticated, the answer is the 405 of laravel/mcp.
+            $this->forgetGuards();
+            $this->call($verb, '/mcp', server: ['HTTP_AUTHORIZATION' => "Bearer {$token}"])->assertStatus(405);
+
+            config(['ai-connector.enabled' => false]);
+            $this->forgetGuards();
+            $this->call($verb, '/mcp')->assertNotFound();
+            config(['ai-connector.enabled' => true]);
+        }
+    }
+
+    public function test_the_package_leaves_the_challenge_resolver_of_other_mcp_servers_alone(): void {
+        $resolver = new ReflectionProperty(AddWwwAuthenticateHeader::class, 'resourceMetadataUrlResolver');
+
+        self::assertNull($resolver->getValue());
     }
 
     public function test_a_revoked_token_is_refused_at_once(): void {

@@ -76,8 +76,10 @@ return [
     | The guard
     |--------------------------------------------------------------------------
     |
-    | `ai-connector` is the guard of the MCP route. `user_provider` names the auth provider that finds the user of a token;
-    | null takes the provider of the web guard.
+    | `ai-connector` is the guard of the MCP route. `user_provider` names the auth provider that finds the user of a token; null
+    | takes the provider of the guard that approves connections (`web_guard`, or the default guard when that is null). A token
+    | holds only the user's id, so the id is looked up in the provider of the guard the person signed in with: set `web_guard`
+    | to a guard whose provider differs from the default one and the right provider is used without setting this key.
     |
     */
 

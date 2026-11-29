@@ -96,4 +96,19 @@ final class DiscoveryTest extends TestCase
 
         $this->getJson('/.well-known/oauth-protected-resource/mcp')->assertOk();
     }
+
+    public function test_the_metadata_url_of_an_application_under_a_prefix_has_the_well_known_segment_after_the_authority(): void {
+        $this->rootUrl('https://app.test/backend');
+
+        self::assertSame('https://app.test/backend/mcp', AiConnector::mcpUrl());
+        // RFC 9728 section 3.1: the prefix is part of the resource's path, not of the authority, so it appears once.
+        self::assertSame('https://app.test/.well-known/oauth-protected-resource/backend/mcp', AiConnector::resourceMetadataUrl());
+
+        // The proxy hands that URL to the application as it is, and the route serves it.
+        $this->getJson('https://app.test/.well-known/oauth-protected-resource/backend/mcp')->assertOk()->assertJsonPath('resource', 'https://app.test/backend/mcp');
+
+        $this->rootUrl('https://app.test:8443/backend');
+
+        self::assertSame('https://app.test:8443/.well-known/oauth-protected-resource/backend/mcp', AiConnector::resourceMetadataUrl());
+    }
 }

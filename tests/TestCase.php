@@ -10,15 +10,18 @@ use ESoul\LaravelAiConnector\AiConnectorServiceProvider;
 use ESoul\LaravelAiConnector\Tests\Fixtures\TestServer;
 use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use Illuminate\Auth\AuthManager;
+use Illuminate\Config\Repository;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Router;
+use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Illuminate\View\Factory as ViewFactory;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use LogicException;
@@ -50,8 +53,8 @@ abstract class TestCase extends Orchestra
     protected function setUp(): void {
         parent::setUp();
 
-        // Laravel 13 calls this `useOrigin()`; the callable form keeps the suite running on Laravel 12 without a deprecation.
-        call_user_func([$this->laravel()->make('url'), 'forceRootUrl'], self::BASE_URL);
+        // Laravel 13 names it `useOrigin()` and deprecates `forceRootUrl()`: see rootUrl().
+        $this->rootUrl(self::BASE_URL);
         URL::forceScheme('https');
         AiConnector::flush();
         Http::preventStrayRequests();
@@ -63,15 +66,22 @@ abstract class TestCase extends Orchestra
         parent::tearDown();
     }
 
+    /** Sets the root URL the application generates its links from (Laravel 13 calls it `useOrigin()`, Laravel 12 `forceRootUrl()`). */
+    protected function rootUrl(string $url): void {
+        // The callable form keeps the suite running on both without a deprecation.
+        call_user_func([$this->laravel()->make(UrlGenerator::class), 'forceRootUrl'], $url);
+    }
+
     /** @return list<class-string> */
     protected function getPackageProviders($app): array {
         return [PassportServiceProvider::class, McpServiceProvider::class, AiConnectorServiceProvider::class];
     }
 
+    /** @param  Application  $app */
     protected function defineEnvironment($app): void {
         self::$keys ??= self::generateKeys();
 
-        $config = $app['config'];
+        $config = $app->make(Repository::class);
         $config->set('app.key', 'base64:' . base64_encode(str_repeat('k', 32)));
         $config->set('app.url', self::BASE_URL);
         $config->set('database.default', 'testing');
@@ -86,7 +96,7 @@ abstract class TestCase extends Orchestra
         $config->set('cache.default', 'array');
         $config->set('session.driver', 'array');
 
-        $app['view']->getFinder()->addLocation(__DIR__ . '/Fixtures/views');
+        $app->make(ViewFactory::class)->getFinder()->addLocation(__DIR__ . '/Fixtures/views');
     }
 
     protected function defineDatabaseMigrations(): void {
