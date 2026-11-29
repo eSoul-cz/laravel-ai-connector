@@ -12,7 +12,7 @@ Status: first delivery, not released yet (the first package tag is `0.1.0`, ADR-
 
 | Role | Name | Files |
 |---|---|---|
-| Composer package: the OAuth and MCP protocol layer (discovery, CIMD, token binding, `iss`, scopes, the `ai-connector` guard) | `esoul-cz/laravel-ai-connector` | `composer.json`, `src/`, `tests/` |
+| Composer package: the OAuth and MCP protocol layer (discovery, CIMD, token binding, `iss`, scopes, the `ai-connector` guard) | `esoul-cz/laravel-ai-connector` | `composer.json`, `src/`, `config/`, `database/`, `routes/`, `tests/` |
 | [Template addon](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0005-template-addons.md): everything a project owns (consent and connections pages, audit, switches, rate limits, the base tool, the tools, the client guide) | `ai-connector` | `addon.json`, `layers/` |
 | [Guideline source](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0006-guideline-sources.md): the rules for connector code | `ai-connector` (layer `ai-connector:laravel`) | `guidelines/` |
 
