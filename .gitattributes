@@ -16,3 +16,5 @@
 /.php-cs-fixer.dist.php export-ignore
 /.gitignore export-ignore
 /CHANGELOG.md export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
