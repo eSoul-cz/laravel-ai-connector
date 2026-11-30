@@ -8,6 +8,7 @@ use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Application\Dto\AiConnector\AssistantConnection;
 use App\Domain\AiConnector\ConnectorLevel;
 use App\Domain\AiConnector\ConnectorPrincipal;
+use App\Infrastructure\AiConnector\ConnectorAccess;
 use App\Infrastructure\Models\ConnectorToolCall;
 use App\Infrastructure\Models\ConnectorUserBlock;
 use DateTimeImmutable;
@@ -25,7 +26,7 @@ use LogicException;
 #[HandlesQuery(ListAssistantConnectionsQuery::class)]
 final readonly class ListAssistantConnectionsQueryHandler implements QueryHandlerInterface
 {
-    public function __construct(private ConnectorPrincipalPolicy $principals) {}
+    public function __construct(private ConnectorPrincipalPolicy $principals, private ConnectorAccess $access) {}
 
     /** @return list<AssistantConnection> */
     public function handle(QueryInterface $query): array
@@ -43,7 +44,7 @@ final readonly class ListAssistantConnectionsQueryHandler implements QueryHandle
         $actorId = ConnectorPrincipal::id($actor);
 
         // An actor of another provider than the connector's has no connections here, even with an id that is somebody's.
-        if ($actorId === null || ! ConnectorPrincipal::isOfProvider($actor)) {
+        if ($actorId === null || ! $this->access->isOfProvider($actor)) {
             return [];
         }
 

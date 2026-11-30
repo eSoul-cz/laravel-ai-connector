@@ -74,9 +74,10 @@ final class AiConnectorServiceProvider extends ServiceProvider
         // One bucket per access token, so one chatty assistant does not starve the others, and one per principal over all their assistants.
         RateLimiter::for('ai-connector', static function (Request $request): array {
             $user = $request->user(AiConnector::GUARD);
+            $user = $user instanceof Authenticatable ? $user : null;
             $token = AiConnector::accessToken($user);
 
-            $id = $user instanceof Authenticatable ? ConnectorPrincipal::id($user) : null;
+            $id = $user === null ? null : ConnectorPrincipal::id($user);
 
             if ($token === null || $id === null) {
                 return [Limit::perMinute(config()->integer('ai-connector.rate_limits.per_token_per_minute'))->by('ip:' . $request->ip())];

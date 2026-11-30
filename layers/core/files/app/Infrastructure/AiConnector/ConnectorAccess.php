@@ -47,6 +47,19 @@ final readonly class ConnectorAccess
     }
 
     /**
+     * Whether this actor is a principal of the configured provider: the policy's principal with the actor's id is of the actor's kind.
+     * The id alone does not say (the pages hand over the user of the default guard, which can be a customer while the connector's
+     * principals are staff), so where the actor's id is compared with a connection's owner a match across providers must not count.
+     */
+    public function isOfProvider(Authenticatable $actor): bool
+    {
+        $id = ConnectorPrincipal::id($actor);
+        $found = $id === null ? null : $this->principals->find($id);
+
+        return $found !== null && $found::class === $actor::class;
+    }
+
+    /**
      * The blocked principals of the configured provider, by id, in the order of their names: the people the connections page lists apart,
      * because a block outlives the connections it cut off.
      *
