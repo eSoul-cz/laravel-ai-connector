@@ -19,7 +19,7 @@ The package never imports a class of this project and has no page, tool or audit
 |---|---|
 | `AI_CONNECTOR_ENABLED` | The deploy-time switch. `false` (default): discovery, OAuth and the MCP endpoint answer 404 |
 | `AI_CONNECTOR_PATH`, `AI_CONNECTOR_OAUTH_PATH` | The MCP URL (`APP_URL` + path) and the prefix of the authorize, token and register endpoints |
-| `AI_CONNECTOR_LOGIN_ROUTE` | Where a signed-out person goes at the authorize step, a route name: `filament.admin.auth.login` in the Filament variants, `login` in `laravel-inertia` (the addon puts it in `.env.example`). There is no default in `config/ai-connector.php`: set it in the stack's environment too, or the authorize step answers `401 login_required` and nothing can connect |
+| `AI_CONNECTOR_LOGIN_ROUTE` | Where a signed-out person goes at the authorize step, a route name: `filament.admin.auth.login` in the Filament variants, `login` in `laravel-inertia` (the addon puts it in `.env.example`). There is no default in `config/ai-connector.php`: set it in the stack's environment too, or (unless `ai-connector.login_url` is set) a signed-out person at the authorize step gets `401 login_required` and cannot connect |
 | `AI_CONNECTOR_RATE_LIMIT` | Tool calls per minute per connection (per user: twice as many) |
 | `AI_CONNECTOR_LOG_CHANNEL` | The log channel of the structured line per tool call (default: the application's own) |
 | `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY` | The OAuth signing keys, a deploy secret (see below) |

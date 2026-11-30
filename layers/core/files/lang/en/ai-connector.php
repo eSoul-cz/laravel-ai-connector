@@ -71,5 +71,8 @@ return [
         'confirm' => 'Confirm',
         'blocked_users' => 'Blocked users',
         'actions' => 'Actions',
+        'block_a_user' => 'Block a user',
+        'choose_user' => 'Choose a user',
+        'connector_address' => 'Connector address: :url',
     ],
 ];

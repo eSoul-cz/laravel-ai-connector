@@ -71,5 +71,8 @@ return [
         'confirm' => 'Potvrdit',
         'blocked_users' => 'Zablokovaní uživatelé',
         'actions' => 'Akce',
+        'block_a_user' => 'Zablokovat uživatele',
+        'choose_user' => 'Vyberte uživatele',
+        'connector_address' => 'Adresa konektoru: :url',
     ],
 ];

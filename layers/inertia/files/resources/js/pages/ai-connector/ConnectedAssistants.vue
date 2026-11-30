@@ -43,6 +43,7 @@ defineProps<{
     everybody: boolean;
     connections: Connection[];
     blockedUsers: BlockedUser[];
+    blockableUsers: BlockedUser[];
     status?: string | null;
     warning?: string | null;
 }>();
@@ -52,6 +53,7 @@ defineOptions({ layout: AuthenticatedLayout });
 const { t } = useTranslations();
 
 const pending = ref<Pending | null>(null);
+const userToBlock = ref('');
 const confirmation = ref<HTMLElement | null>(null);
 const headingId = useId();
 
@@ -107,6 +109,14 @@ function toggleBlock(userId: number, blocked: boolean): void {
     }
 }
 
+function blockChosen(): void {
+    if (userToBlock.value === '') {
+        return;
+    }
+
+    router.put(block.url({ userId: Number(userToBlock.value) }), {}, { preserveScroll: true, onSuccess: () => (userToBlock.value = '') });
+}
+
 function showEverybody(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
 
@@ -159,6 +169,8 @@ function showEverybody(event: Event): void {
             <input type="checkbox" name="everybody" :checked="everybody" class="size-4" @change="showEverybody" />
             {{ t('ai-connector.page.everybody') }}
         </label>
+
+        <p class="mt-6 text-sm" data-testid="connector-address">{{ t('ai-connector.page.connector_address', { url: connectorUrl }) }}</p>
 
         <div v-if="connections.length === 0" class="mt-6 rounded-md border border-border p-6" data-testid="empty">
             <h2 class="text-base font-semibold">{{ t('ai-connector.page.empty_heading') }}</h2>
@@ -228,6 +240,24 @@ function showEverybody(event: Event): void {
                 </tbody>
             </table>
         </div>
+
+        <section v-if="isAdmin && blockableUsers.length > 0" class="mt-8" data-testid="block-user">
+            <h2 class="text-base font-semibold">{{ t('ai-connector.page.block_a_user') }}</h2>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+                <label for="user-to-block" class="sr-only">{{ t('ai-connector.page.user') }}</label>
+                <select
+                    id="user-to-block"
+                    v-model="userToBlock"
+                    class="h-9 rounded-md border border-border bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    <option value="">{{ t('ai-connector.page.choose_user') }}</option>
+                    <option v-for="candidate in blockableUsers" :key="candidate.id" :value="String(candidate.id)">{{ candidate.name }}</option>
+                </select>
+                <button type="button" :class="buttonClass" :disabled="userToBlock === ''" data-action="block-chosen" @click="blockChosen">
+                    {{ t('ai-connector.page.block_user') }}
+                </button>
+            </div>
+        </section>
 
         <section v-if="isAdmin && blockedUsers.length > 0" class="mt-8" data-testid="blocked-users">
             <h2 class="text-base font-semibold">{{ t('ai-connector.page.blocked_users') }}</h2>

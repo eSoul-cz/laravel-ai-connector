@@ -45,6 +45,7 @@ const props = {
     everybody: false,
     connections: [connection],
     blockedUsers: [],
+    blockableUsers: [],
 };
 
 async function click(selector: string): Promise<void> {
@@ -137,6 +138,47 @@ describe('ai-connector/ConnectedAssistants', () => {
         await click('[data-testid="blocked-users"] [data-action="unblock"]');
 
         expect(del.mock.calls[0][0]).toBe(unblock.url({ userId: 9 }));
+    });
+
+    it('names the connector address whether or not anything is connected', async () => {
+        page = await mountPage(ConnectedAssistants, props, index.url());
+        expect(page.container.querySelector('[data-testid="connector-address"]')).not.toBeNull();
+        expect(page.container.querySelector('[data-testid="empty"]')).toBeNull();
+        page.unmount();
+
+        page = await mountPage(ConnectedAssistants, { ...props, connections: [] }, index.url());
+        expect(page.container.querySelector('[data-testid="connector-address"]')).not.toBeNull();
+        expect(page.container.querySelector('[data-testid="empty"]')).not.toBeNull();
+    });
+
+    it('blocks a user chosen from the list, who needs no connection', async () => {
+        const put = vi.spyOn(router, 'put').mockImplementation(() => {});
+        page = await mountPage(
+            ConnectedAssistants,
+            { ...props, connections: [], blockableUsers: [{ id: 5, name: 'Eva Dvořáková' }, { id: 6, name: 'Karel Malý' }] },
+            index.url(),
+        );
+
+        const button = page.container.querySelector<HTMLButtonElement>('[data-action="block-chosen"]');
+        expect(button?.disabled).toBe(true);
+
+        const select = page.container.querySelector<HTMLSelectElement>('#user-to-block');
+        select!.value = '6';
+        select!.dispatchEvent(new Event('change', { bubbles: true }));
+        await nextTick();
+        expect(button?.disabled).toBe(false);
+
+        button?.click();
+        await nextTick();
+
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(put.mock.calls[0][0]).toBe(block.url({ userId: 6 }));
+    });
+
+    it('offers no user to block to a person who is not an admin', async () => {
+        page = await mountPage(ConnectedAssistants, { ...props, isAdmin: false, blockableUsers: [{ id: 5, name: 'Eva' }] }, index.url());
+
+        expect(page.container.querySelector('[data-testid="block-user"]')).toBeNull();
     });
 
     it('switches the connector off after asking and on at once', async () => {

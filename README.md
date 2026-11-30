@@ -28,11 +28,13 @@ locations of a CMS site). Its layers, per variant:
 
 - `core` is every Laravel variant's base: the consent page (a Blade page, so a variant without an admin panel needs none), the audit,
   the switches, the rate limits, the base tool and the MCP server. Its config has **no** login route: a layer sets
-  `AI_CONNECTOR_LOGIN_ROUTE` in `.env.example`, and a deployment must set it too, or the authorize step fails closed with
-  `401 login_required` (ADR-0004 Decision 13: never `route('login')` by default).
+  `AI_CONNECTOR_LOGIN_ROUTE` in `.env.example`, and a deployment must set it too. Without it, and without `ai-connector.login_url`, a
+  signed-out person at the authorize step gets `401 login_required` and cannot connect; with only `login_url` they are sent to that URL
+  (ADR-0004 Decision 13: never `route('login')` by default).
 - `filament` is the Filament page, `inertia` the Inertia page. Both do the same through the same commands and query of `core`: a
-  person lists and disconnects their own assistants; an admin sees everybody's, disconnects an assistant for every user, blocks and
-  unblocks a user (also one with no connection left) and switches the whole connector off and on.
+  person lists and disconnects their own assistants; an admin sees everybody's, disconnects an assistant for every user, blocks a user
+  from a connection row, unblocks any blocked user (also one with no connection left) and switches the whole connector off and on. The
+  Inertia page also blocks a user who has not connected yet.
 - `inertia` needs the sign-in of `laravel-inertia` (`users.is_admin`, the `login` route, the account menu with the slot `user-menu`)
   and takes the slots `routes` and `user-menu`. Its provider is registered by `core`'s, because an addon may insert one block per slot
   and `providers` is `core`'s.

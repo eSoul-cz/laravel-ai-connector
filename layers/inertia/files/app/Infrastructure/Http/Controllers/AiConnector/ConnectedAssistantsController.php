@@ -59,6 +59,7 @@ final class ConnectedAssistantsController extends Controller
                 'lastUsedAt' => $connection->lastUsedAt?->format('Y-m-d H:i'),
             ], $connections),
             'blockedUsers' => $user->is_admin ? $this->blockedUsers() : [],
+            'blockableUsers' => $user->is_admin ? $this->blockableUsers() : [],
             'status' => $request->session()->get('status'),
             'warning' => $request->session()->get('warning'),
             // The texts of the addon's page next to the shared ones of the sign-in (the shared prop is one array, so this page repeats it).
@@ -129,6 +130,22 @@ final class ConnectedAssistantsController extends Controller
         $users = [];
 
         foreach (User::query()->whereIn('id', ConnectorUserBlock::query()->select('user_id'))->orderBy('name')->pluck('name', 'id') as $id => $name) {
+            $users[] = ['id' => (int) $id, 'name' => is_string($name) ? $name : (string) $id];
+        }
+
+        return $users;
+    }
+
+    /**
+     * The users an admin may block, whether or not they have connected anything yet: everybody who is not blocked.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    private function blockableUsers(): array
+    {
+        $users = [];
+
+        foreach (User::query()->whereNotIn('id', ConnectorUserBlock::query()->select('user_id'))->orderBy('name')->pluck('name', 'id') as $id => $name) {
             $users[] = ['id' => (int) $id, 'name' => is_string($name) ? $name : (string) $id];
         }
 

@@ -52,6 +52,7 @@ final class ConnectedAssistantsPageTest extends TestCase
                 ->where('connectorUrl', url('/mcp'))
                 ->where('connections', [])
                 ->where('blockedUsers', [])
+                ->has('blockableUsers', 1)
                 ->where('translations.ai-connector.page.title', 'Connected assistants')
                 ->where('translations.sign-in.layout.sign_out', 'Sign out'));
 
@@ -193,6 +194,29 @@ final class ConnectedAssistantsPageTest extends TestCase
         self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
     }
 
+    public function test_an_admin_chooses_a_user_without_any_connection_to_block(): void
+    {
+        $admin = $this->admin('Admin');
+        $newcomer = User::factory()->create(['name' => 'Newcomer']);
+        $this->prepareConnector();
+
+        $this->actingAs($admin)->get(route('ai-connector.assistants.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('connections', [])
+                ->has('blockableUsers', 2)
+                ->where('blockableUsers.0.name', 'Admin')
+                ->where('blockableUsers.1', ['id' => $newcomer->id, 'name' => 'Newcomer']));
+
+        $this->from(route('ai-connector.assistants.index'))
+            ->put(route('ai-connector.assistants.block', $newcomer->id))
+            ->assertSessionHas('status', 'The connector is disabled for this user.');
+
+        $this->get(route('ai-connector.assistants.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('blockableUsers', 1)
+                ->where('blockedUsers', [['id' => $newcomer->id, 'name' => 'Newcomer']]));
+    }
+
     public function test_blocking_a_user_that_does_not_exist_is_a_404(): void
     {
         $this->prepareConnector();
@@ -242,6 +266,7 @@ final class ConnectedAssistantsPageTest extends TestCase
                 ->where('isAdmin', false)
                 ->where('everybody', false)
                 ->where('blockedUsers', [])
+                ->where('blockableUsers', [])
                 ->has('connections', 1)
                 ->where('connections.0.clientName', 'Evas assistant'));
 

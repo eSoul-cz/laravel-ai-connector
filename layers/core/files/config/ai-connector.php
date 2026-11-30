@@ -20,7 +20,7 @@ return [
     | A signed-out person at the authorize step goes here (a route name): the login of the admin panel in the Filament variants, the
     | sign-in of the application in laravel-inertia. The layer of the variant puts the right name in .env.example; there is no default
     | here (never `route('login')`: a variant without that route would fail). Without it in the environment of a deployment the authorize
-    | step answers 401 `login_required` and nothing can connect.
+    | step answers 401 `login_required` to a signed-out person, who then cannot connect, unless `ai-connector.login_url` is set.
     */
     'login_route' => env('AI_CONNECTOR_LOGIN_ROUTE'),
 
