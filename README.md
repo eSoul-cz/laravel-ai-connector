@@ -16,8 +16,26 @@ Status: first delivery, package released as `0.1.0` (ADR-0001 Decision 5); not y
 | [Template addon](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0005-template-addons.md): everything a project owns (consent and connections pages, audit, switches, rate limits, the base tool, the tools, the client guide) | `ai-connector` | `addon.json`, `layers/` |
 | [Guideline source](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0006-guideline-sources.md): the rules for connector code | `ai-connector` (layer `ai-connector:laravel`) | `guidelines/` |
 
-The addon declares `laravel-cms`, `laravel-filament`, `laravel-inertia-filament` and `astro-cms` (the nginx locations of a
-CMS site).
+The addon declares `laravel-cms`, `laravel-filament`, `laravel-inertia-filament`, `laravel-inertia` and `astro-cms` (the nginx
+locations of a CMS site). Its layers, per variant:
+
+| Variant | Layers | The connections page, "Connected assistants" | Sign-in the assistants' people are sent to (`AI_CONNECTOR_LOGIN_ROUTE`) |
+|---|---|---|---|
+| `laravel-filament`, `laravel-inertia-filament` | `core`, `filament` | A Filament page of the admin panel | `filament.admin.auth.login` |
+| `laravel-cms` | `core`, `filament`, `cms` | The same, and the content tools | `filament.admin.auth.login` |
+| `laravel-inertia` | `core`, `inertia` | A Vue page (`/connected-assistants`) with an entry in the account menu, for who may use the connector (admins by default) | `login` (the sign-in of `laravel/auth-inertia`) |
+| `astro-cms` | `nginx` | none (the backend is the `laravel-cms` project) | none |
+
+- `core` is every Laravel variant's base: the consent page (a Blade page, so a variant without an admin panel needs none), the audit,
+  the switches, the rate limits, the base tool and the MCP server. Its config has **no** login route: a layer sets
+  `AI_CONNECTOR_LOGIN_ROUTE` in `.env.example`, and a deployment must set it too, or the authorize step fails closed with
+  `401 login_required` (ADR-0004 Decision 13: never `route('login')` by default).
+- `filament` is the Filament page, `inertia` the Inertia page. Both do the same through the same commands and query of `core`: a
+  person lists and disconnects their own assistants; an admin sees everybody's, disconnects an assistant for every user, blocks and
+  unblocks a user (also one with no connection left) and switches the whole connector off and on.
+- `inertia` needs the sign-in of `laravel-inertia` (`users.is_admin`, the `login` route, the account menu with the slot `user-menu`)
+  and takes the slots `routes` and `user-menu`. Its provider is registered by `core`'s, because an addon may insert one block per slot
+  and `providers` is `core`'s.
 
 ## Taking the connector into a project
 
@@ -54,7 +72,7 @@ A template project takes the connector with `bin/templates addon:apply` and gets
 3. `php artisan migrate`.
 4. On the user model: `use Laravel\Passport\HasApiTokens;` and `implements Laravel\Passport\Contracts\OAuthenticatable`. The guard `ai-connector` is configured by the package (on the provider of the guard that approves connections, `ai-connector.web_guard`, or of the default guard when that is not set); define it in `config/auth.php` to change that.
 5. Write the consent view and name it in `ai-connector.consent.view`. It receives `$clientName`, `$clientUrl` (the URL of a metadata client, otherwise `null`), `$redirectHost`, `$redirectUri`, `$registration` (`cimd` or `dcr`), `$user`, `$requestedLevel` and `$levels` (`ESoul\LaravelAiConnector\AccessLevel` values: show the levels the person may choose from), `$resource`, `$authToken`, `$approveUrl` and `$denyUrl`. The form posts `auth_token` and `level` to `$approveUrl`; "Cancel" is the same form sent as `DELETE` to `$denyUrl`. The level the person chooses is lowered to what the assistant asked for; no choice means read only. Never skip the screen.
-6. Set `ai-connector.login_route` (a route name) or `ai-connector.login_url`, the sign-in of the people who approve connections. `ai-connector.web_guard` names their session guard (default: the default guard).
+6. Set `ai-connector.login_route` (a route name) or `ai-connector.login_url`, the sign-in of the people who approve connections; the package has no default, and without either the authorize step answers `401 login_required`. `ai-connector.web_guard` names their session guard (default: the default guard).
 7. Build your MCP server with `laravel/mcp` and register it: `AiConnector::route(YourServer::class)->middleware('throttle:your-limiter');` in a routes file that a provider loads. Inside a tool, `$request->user(AiConnector::GUARD)` is the user and `AiConnector::accessToken($user)->level()` the level of the connection.
 8. Decide who may connect and when the connector is on, in a provider: `AiConnector::authorizeUsing(fn (Authenticatable $user): bool => ...)` (asked at authorize; ask the same thing in every tool call) and `AiConnector::enabledUsing(fn (): bool => ...)` (a runtime switch; the config key `ai-connector.enabled`, `AI_CONNECTOR_ENABLED`, is on top of it and is off by default).
 9. Set `TRUSTED_PROXIES` so that the URLs of the discovery documents are `https://`, and let `/mcp`, `/oauth/` and `/.well-known/oauth-*` reach the application at the host the assistants call. With a path (`ai-connector.path`, `ai-connector.oauth_path`) the RFC 9728 URL carries it. An application served under a prefix (`APP_URL=https://host/backend`) advertises `https://host/.well-known/oauth-protected-resource/backend/mcp`: the well-known segment follows the host, and the prefix appears once, in the resource's path; let the proxy pass that URL to the application.

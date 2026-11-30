@@ -83,6 +83,10 @@ Where the pieces live:
      - the guideline source in `esoul-guidelines.json`, with `"url": "@addon"`.
    - `filament`, for the Filament variants: the connections page (list, revoke, the admin's global switch). The panel
      discovers it from `app/Infrastructure/Filament/Pages`, so no slot is needed.
+   - `inertia`, for `laravel-inertia`: the same connections page as an Inertia page (list, revoke, revoke for everybody, block and
+     unblock, the global switch), with its controller, middleware and routes, an entry in the account menu and its own provider
+     (amended 2026-11-30, see Decision 4). It uses the slots `routes` and `user-menu`; `core` registers its provider, because
+     an addon inserts one block per slot and file and `providers` is `core`'s.
    - `cms`, for `laravel-cms`: the content tools, as files in `app/Infrastructure/Mcp/Tools/Cms`. `ConnectorServer` offers every
      tool class of `app/Infrastructure/Mcp/Tools` by itself (the directory the architecture test reads), because a second layer
      may not insert into the `providers` slot that `core` uses. The layer adds its part of the client guide in the slot
@@ -90,7 +94,10 @@ Where the pieces live:
    - `nginx`, for `astro-cms`: the connector's locations in the `php-locations` slot.
 
 4. **The first delivery declares `laravel-cms`, `laravel-filament`, `laravel-inertia-filament` and `astro-cms`.**
-   - `laravel-inertia` waits for a sign-in, which is a separate proposal.
+   - `laravel-inertia` waits for a sign-in, which is a separate proposal. *Amended 2026-11-30:* it has one now
+     (`laravel/auth-inertia`, app-templates#13), and the addon declares it as `["core", "inertia"]`. The login route is
+     per layer: `core` has no default and each layer puts it in `.env.example` (`filament.admin.auth.login`, `login`),
+     so a deployment that does not set it fails closed (ADR-0004 Decision 13).
    - `laravel-lunar` waits for slots for Lunar's `Staff` model and panel.
    - Other stacks (LSR, Astro SSR) get repositories of their own on their own packages.
    - The content tools are: list and read pages, list block types, create a draft page, propose a revision, list
