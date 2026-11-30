@@ -126,6 +126,18 @@ final class ConnectorToolRuleDetectionTest extends TestCase
         self::assertCount(1, ConnectorToolRules::dependencies([$tool], []));
     }
 
+    public function test_a_model_is_allowed_only_when_the_list_names_it(): void
+    {
+        $tool = self::tool("<?php\nuse App\\Infrastructure\\Models\\Staff;\n");
+
+        // Strict by default: the list of the core names the User only.
+        self::assertCount(1, ConnectorToolRules::dependencies([$tool], []));
+        self::assertCount(1, ConnectorToolRules::dependencies([$tool], [], ['App\Infrastructure\Models\User']));
+        // A layer whose principal is another model names it, and the models are matched by their namespace boundary.
+        self::assertSame([], ConnectorToolRules::dependencies([$tool], [], ['App\Infrastructure\Models\User', 'App\Infrastructure\Models\Staff']));
+        self::assertCount(1, ConnectorToolRules::dependencies([self::tool("<?php\nuse App\\Infrastructure\\Models\\StaffNote;\n")], [], ['App\Infrastructure\Models\Staff']));
+    }
+
     #[DataProvider('provideCallSamples')]
     public function test_a_forbidden_call_is_reported(string $statement, string $expected): void
     {

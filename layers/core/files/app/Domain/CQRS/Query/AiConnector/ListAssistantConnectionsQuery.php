@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\CQRS\Query\AiConnector;
 
 use App\Application\Dto\AiConnector\AssistantConnection;
-use App\Infrastructure\Models\User;
 use Esoul\Cqrs\Contracts\QueryInterface;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
- * The live connections: the acting user's own, or (an admin, with `everybody`) everybody's. A connection is live while its access
+ * The live connections of the configured auth provider: the acting principal's own, or (an administrator, with `everybody`) everybody's. A connection is live while its access
  * token is valid or its refresh token can still mint a new one.
  *
  * @implements QueryInterface<list<AssistantConnection>>
@@ -17,7 +17,7 @@ use Esoul\Cqrs\Contracts\QueryInterface;
 final readonly class ListAssistantConnectionsQuery implements QueryInterface
 {
     public function __construct(
-        public User $actingUser,
+        public Authenticatable $actingUser,
         public bool $everybody = false,
     ) {}
 }

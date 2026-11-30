@@ -4,21 +4,25 @@ declare(strict_types=1);
 
 namespace App\Domain\Providers;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Application\Contract\AiConnector\ConnectorSwitch;
 use App\Application\Contract\AiConnector\ToolCallAuditLog;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Infrastructure\AiConnector\ConnectorAccess;
 use App\Infrastructure\AiConnector\DatabaseConnectorSwitch;
 use App\Infrastructure\AiConnector\EloquentToolCallAuditLog;
+use App\Infrastructure\AiConnector\UserPrincipalPolicy;
 use App\Infrastructure\Console\Commands\PruneConnectorAudit;
-use App\Infrastructure\Models\User;
 use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use LogicException;
 
 /**
  * Wires the AI connector of this application around the package `esoul-cz/laravel-ai-connector`, which serves the OAuth and MCP
@@ -44,32 +48,43 @@ final class AiConnectorServiceProvider extends ServiceProvider
 
         $this->app->singleton(ToolCallAuditLog::class, EloquentToolCallAuditLog::class);
         $this->app->singleton(ConnectorSwitch::class, DatabaseConnectorSwitch::class);
+        $this->app->singleton(ConnectorPrincipalPolicy::class, static function (Container $app): ConnectorPrincipalPolicy {
+            $class = config('ai-connector.principal_policy');
+            $policy = $app->make(is_string($class) && $class !== '' ? $class : UserPrincipalPolicy::class);
+
+            return $policy instanceof ConnectorPrincipalPolicy
+                ? $policy
+                : throw new LogicException('ai-connector.principal_policy (AI_CONNECTOR_PRINCIPAL_POLICY) must name a class that implements ' . ConnectorPrincipalPolicy::class . '.');
+        });
         $this->app->singleton(ConnectorAccess::class);
     }
 
     public function boot(): void
     {
-        // Who may connect an assistant: administrators. A project that widens it changes this gate in its own ADR; the base tool asks it
-        // again on every call, so removing a user's rights cuts their assistants off at once.
-        Gate::define(config()->string('ai-connector.ability'), static fn (User $user): bool => $user->is_admin);
+        // Who may connect an assistant: what the ConnectorPrincipalPolicy says (administrators of `users` by default). A project that
+        // widens it changes the policy in its own ADR; the base tool asks the gate again on every call, so removing a principal's rights
+        // cuts their assistants off at once.
+        Gate::define(config()->string('ai-connector.ability'), fn (Authenticatable $principal): bool => $this->app->make(ConnectorPrincipalPolicy::class)->mayConnect($principal));
 
         // The package serves its routes only while this says so (config `ai-connector.enabled` and the runtime switch), and refuses to
         // let a person approve a connection who may not connect.
         AiConnector::enabledUsing(fn (): bool => $this->app->make(ConnectorSwitch::class)->isOn());
         AiConnector::authorizeUsing(fn (Authenticatable $user): bool => $this->app->make(ConnectorAccess::class)->mayConnect($user));
 
-        // One bucket per access token, so one chatty assistant does not starve the others, and one per user over all their assistants.
+        // One bucket per access token, so one chatty assistant does not starve the others, and one per principal over all their assistants.
         RateLimiter::for('ai-connector', static function (Request $request): array {
             $user = $request->user(AiConnector::GUARD);
             $token = AiConnector::accessToken($user);
 
-            if ($token === null || ! $user instanceof User) {
+            $id = $user instanceof Authenticatable ? ConnectorPrincipal::id($user) : null;
+
+            if ($token === null || $id === null) {
                 return [Limit::perMinute(config()->integer('ai-connector.rate_limits.per_token_per_minute'))->by('ip:' . $request->ip())];
             }
 
             return [
                 Limit::perMinute(config()->integer('ai-connector.rate_limits.per_token_per_minute'))->by('token:' . $token->id),
-                Limit::perMinute(config()->integer('ai-connector.rate_limits.per_user_per_minute'))->by('user:' . $user->id),
+                Limit::perMinute(config()->integer('ai-connector.rate_limits.per_user_per_minute'))->by('user:' . ConnectorPrincipal::provider() . ':' . $id),
             ];
         });
 

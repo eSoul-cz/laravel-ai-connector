@@ -217,6 +217,7 @@ final class RevocationTest extends TestCase
         });
         $schema->create('oauth_access_tokens', static function (Blueprint $table): void {
             $table->string('id')->primary();
+            $table->string('user_provider')->nullable();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->uuid('client_id');
             $table->boolean('revoked');

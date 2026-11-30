@@ -9,9 +9,9 @@ use App\Domain\Cms\InvalidPageContent;
 use App\Domain\Cms\PageLimits;
 use App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand;
 use App\Domain\CQRS\Query\Cms\GetPageQuery;
-use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -43,7 +43,7 @@ final class ProposePageRevisionTool extends CmsTool
         return ConnectorEffect::Propose;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         if (($refused = $this->refuseUnknownArguments($request, ['page_id', ...self::CHANGES])) instanceof Response) {
             return $refused;
@@ -82,7 +82,7 @@ final class ProposePageRevisionTool extends CmsTool
         }
 
         try {
-            $saved = CommandBus::dispatch(new ProposePageRevisionCommand($pageId, $changes, $user, $this->assistantName($user)));
+            $saved = CommandBus::dispatch(new ProposePageRevisionCommand($pageId, $changes, $this->author($user), $this->assistantName($user)));
         } catch (InvalidPageContent $invalid) {
             return $this->refusedContent($invalid);
         }

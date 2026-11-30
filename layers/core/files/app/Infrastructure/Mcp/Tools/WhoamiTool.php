@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Mcp\Tools;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Domain\AiConnector\ConnectorEffect;
-use App\Infrastructure\Models\User;
 use ESoul\LaravelAiConnector\AiConnector;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -24,12 +25,12 @@ final class WhoamiTool extends ConnectorTool
         return ConnectorEffect::Read;
     }
 
-    protected function execute(Request $request, User $user): ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): ResponseFactory
     {
         $level = AiConnector::accessToken($user)?->level();
 
         return Response::structured([
-            'name' => $user->name,
+            'name' => app(ConnectorPrincipalPolicy::class)->displayName($user),
             'level' => $level?->value,
             'can_propose_changes' => $level?->value === 'propose',
         ]);

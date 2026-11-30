@@ -8,13 +8,14 @@ use App\Application\Contract\AiConnector\ToolCallAuditLog;
 use App\Application\Dto\AiConnector\ToolCallRecord;
 use App\Domain\AiConnector\ArgumentFingerprint;
 use App\Domain\AiConnector\ConnectorEffect;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Domain\AiConnector\Denial;
 use App\Domain\AiConnector\ToolCallStatus;
 use App\Infrastructure\AiConnector\ConnectorAccess;
-use App\Infrastructure\Models\User;
 use DateTimeImmutable;
 use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
@@ -28,7 +29,8 @@ use Throwable;
  *
  * A tool declares its effect (`read` or `propose`) and implements execute(). This class does the rest, in this order, for every call:
  *
- * 1. takes the user and the connection from the `ai-connector` guard;
+ * 1. takes the principal (any authenticatable: a customer `User`, the staff of a shop; see ConnectorPrincipalPolicy) and the connection
+ *    from the `ai-connector` guard;
  * 2. refuses the call, with a reason, when the connector is off, the user is blocked, the user no longer has the ability or the
  *    connection's level does not cover the effect (read only connections cannot call a `propose` tool);
  * 3. runs execute(), which calls an Application command or query with the user and never a model, so the same policies and
@@ -47,7 +49,7 @@ abstract class ConnectorTool extends Tool
     /** What the tool does. A tool that is neither a read nor a proposal does not exist. */
     abstract protected function effect(): ConnectorEffect;
 
-    abstract protected function execute(Request $request, User $user): Response|ResponseFactory;
+    abstract protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory;
 
     final public function handle(Request $request, ToolCallAuditLog $auditLog, ConnectorAccess $access): Response|ResponseFactory
     {
@@ -60,7 +62,7 @@ abstract class ConnectorTool extends Tool
         $detail = null;
 
         try {
-            if ( ! $user instanceof User || $token === null) {
+            if ( ! $user instanceof Authenticatable || $token === null) {
                 $status = ToolCallStatus::Denied;
                 $detail = Denial::NotConnected->value;
 
@@ -108,7 +110,8 @@ abstract class ConnectorTool extends Tool
                 $fingerprint = ArgumentFingerprint::of($request->all());
 
                 $auditLog->record(new ToolCallRecord(
-                    userId: $user instanceof User ? $user->id : null,
+                    userProvider: $user instanceof Authenticatable ? ConnectorPrincipal::provider() : null,
+                    userId: $user instanceof Authenticatable ? ConnectorPrincipal::id($user) : null,
                     clientId: $token?->clientId,
                     tokenId: $token?->id,
                     tool: $this->name(),
@@ -140,7 +143,7 @@ abstract class ConnectorTool extends Tool
     }
 
     /** The same decision the admin makes for this action: a policy or a gate. A refusal ends the call as "denied". */
-    protected function authorizeFor(User $user, string $ability, mixed $arguments = []): void
+    protected function authorizeFor(Authenticatable $user, string $ability, mixed $arguments = []): void
     {
         Gate::forUser($user)->authorize($ability, $arguments);
     }

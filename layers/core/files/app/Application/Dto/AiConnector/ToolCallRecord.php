@@ -9,7 +9,7 @@ use App\Domain\AiConnector\ToolCallStatus;
 use DateTimeImmutable;
 
 /**
- * What the audit log keeps of one tool call: who, through which connection, which tool, with what effect and result, which
+ * What the audit log keeps of one tool call: who (the principal: its auth provider and id), through which connection, which tool, with what effect and result, which
  * records it touched, and the size and hash of the arguments. The arguments themselves are never part of it.
  */
 final readonly class ToolCallRecord
@@ -18,6 +18,7 @@ final readonly class ToolCallRecord
      * @param  array<string, list<int|string>>  $affected  ids of the records the call touched, by kind (`page` => [3, 4])
      */
     public function __construct(
+        public ?string $userProvider,
         public ?int $userId,
         public ?string $clientId,
         public ?string $tokenId,

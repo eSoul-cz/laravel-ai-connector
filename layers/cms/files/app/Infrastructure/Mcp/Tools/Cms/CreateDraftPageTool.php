@@ -8,8 +8,8 @@ use App\Domain\AiConnector\ConnectorEffect;
 use App\Domain\Cms\InvalidPageContent;
 use App\Domain\Cms\PageLimits;
 use App\Domain\CQRS\Command\Cms\CreateDraftPageCommand;
-use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\CommandBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -40,7 +40,7 @@ final class CreateDraftPageTool extends CmsTool
         return ConnectorEffect::Propose;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         if (($refused = $this->refuseUnknownArguments($request, self::ARGUMENTS)) instanceof Response) {
             return $refused;
@@ -60,7 +60,7 @@ final class CreateDraftPageTool extends CmsTool
                 $request->string('slug')->toString(),
                 $request->get('description') === null ? null : $request->string('description')->toString(),
                 $this->blocks($request->get('blocks')),
-                $user,
+                $this->author($user),
                 $this->assistantName($user),
             ));
         } catch (InvalidPageContent $invalid) {

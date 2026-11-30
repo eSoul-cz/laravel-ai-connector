@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\AiConnector;
+
+use ESoul\LaravelAiConnector\AiConnector;
+use Illuminate\Contracts\Auth\Authenticatable;
+
+/**
+ * What names a principal of the connector: the auth provider of the `ai-connector` guard and the numeric id (the same pair the
+ * package binds a token to). Blocks, audit rows and the connections list are keyed by it.
+ */
+final class ConnectorPrincipal
+{
+    /** The auth provider the principals of this application's connector come from (`AI_CONNECTOR_USER_PROVIDER`; the provider of the web guard by default). */
+    public static function provider(): string
+    {
+        return AiConnector::userProvider();
+    }
+
+    /** The id of a principal; null when it has none the connector can use (it only keys by an integer id). */
+    public static function id(Authenticatable $principal): ?int
+    {
+        $identifier = $principal->getAuthIdentifier();
+
+        return is_int($identifier) || (is_string($identifier) && ctype_digit($identifier)) ? (int) $identifier : null;
+    }
+}

@@ -50,4 +50,15 @@ final class ConnectorToolRulesTest extends TestCase
             self::assertContains(CommandInterface::class, class_implements($command) ?: [], "{$command} in allowed-commands.json is not a CQRS command.");
         }
     }
+
+    public function test_the_allowed_models_are_the_principals_and_exist(): void
+    {
+        $models = ConnectorToolRules::allowedModels();
+
+        self::assertContains('App\Infrastructure\Models\User', $models);
+
+        foreach ($models as $model) {
+            self::assertTrue(class_exists($model), "{$model} in allowed-models.json is not a class.");
+        }
+    }
 }
