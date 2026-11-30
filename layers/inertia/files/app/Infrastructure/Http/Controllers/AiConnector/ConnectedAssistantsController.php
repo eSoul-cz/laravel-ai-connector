@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Http\Controllers\AiConnector;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Application\Contract\AiConnector\ConnectorSwitch;
 use App\Application\Dto\AiConnector\AssistantConnection;
 use App\Domain\AiConnector\ConnectionNotFound;
@@ -13,11 +14,11 @@ use App\Domain\CQRS\Command\AiConnector\RevokeAssistantConnectionCommand;
 use App\Domain\CQRS\Command\AiConnector\RevokeConnectorClientCommand;
 use App\Domain\CQRS\Command\AiConnector\SwitchConnectorCommand;
 use App\Domain\CQRS\Query\AiConnector\ListAssistantConnectionsQuery;
+use App\Infrastructure\AiConnector\ConnectorAccess;
 use App\Infrastructure\Http\Controllers\Controller;
-use App\Infrastructure\Models\ConnectorUserBlock;
-use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,12 +32,17 @@ use Inertia\Response;
  */
 final class ConnectedAssistantsController extends Controller
 {
-    public function __construct(private readonly ConnectorSwitch $switch) {}
+    public function __construct(
+        private readonly ConnectorSwitch $switch,
+        private readonly ConnectorPrincipalPolicy $principals,
+        private readonly ConnectorAccess $access,
+    ) {}
 
     public function index(Request $request): Response
     {
         $user = $this->user($request);
-        $everybody = $user->is_admin && $request->boolean('everybody');
+        $isAdmin = $this->principals->isAdministrator($user);
+        $everybody = $isAdmin && $request->boolean('everybody');
 
         /** @var list<AssistantConnection> $connections */
         $connections = QueryBus::execute(new ListAssistantConnectionsQuery($user, $everybody));
@@ -44,7 +50,7 @@ final class ConnectedAssistantsController extends Controller
         return Inertia::render('ai-connector/ConnectedAssistants', [
             'connectorOn' => $this->switch->isOn(),
             'connectorUrl' => url(config()->string('ai-connector.path')),
-            'isAdmin' => $user->is_admin,
+            'isAdmin' => $isAdmin,
             'everybody' => $everybody,
             'connections' => array_map(static fn (AssistantConnection $connection): array => [
                 'key' => $connection->key(),
@@ -58,8 +64,8 @@ final class ConnectedAssistantsController extends Controller
                 'connectedAt' => $connection->connectedAt->format('Y-m-d H:i'),
                 'lastUsedAt' => $connection->lastUsedAt?->format('Y-m-d H:i'),
             ], $connections),
-            'blockedUsers' => $user->is_admin ? $this->blockedUsers() : [],
-            'blockableUsers' => $user->is_admin ? $this->blockableUsers() : [],
+            'blockedUsers' => $isAdmin ? $this->blockedUsers() : [],
+            'blockableUsers' => $isAdmin ? $this->blockableUsers() : [],
             'status' => $request->session()->get('status'),
             'warning' => $request->session()->get('warning'),
             // The texts of the addon's page next to the shared ones of the sign-in (the shared prop is one array, so this page repeats it).
@@ -129,15 +135,15 @@ final class ConnectedAssistantsController extends Controller
     {
         $users = [];
 
-        foreach (User::query()->whereIn('id', ConnectorUserBlock::query()->select('user_id'))->orderBy('name')->pluck('name', 'id') as $id => $name) {
-            $users[] = ['id' => (int) $id, 'name' => is_string($name) ? $name : (string) $id];
+        foreach ($this->access->blockedPrincipals() as $id => $name) {
+            $users[] = ['id' => $id, 'name' => $name];
         }
 
         return $users;
     }
 
     /**
-     * The users an admin may block, whether or not they have connected anything yet: everybody who is not blocked.
+     * The principals an admin may block, whether or not they have connected anything yet: everybody of the provider who is not blocked.
      *
      * @return list<array{id: int, name: string}>
      */
@@ -145,18 +151,18 @@ final class ConnectedAssistantsController extends Controller
     {
         $users = [];
 
-        foreach (User::query()->whereNotIn('id', ConnectorUserBlock::query()->select('user_id'))->orderBy('name')->pluck('name', 'id') as $id => $name) {
-            $users[] = ['id' => (int) $id, 'name' => is_string($name) ? $name : (string) $id];
+        foreach ($this->access->blockablePrincipals() as $id => $name) {
+            $users[] = ['id' => $id, 'name' => $name];
         }
 
         return $users;
     }
 
-    private function user(Request $request): User
+    private function user(Request $request): Authenticatable
     {
         $user = $request->user();
 
-        abort_unless($user instanceof User, 403);
+        abort_unless($user instanceof Authenticatable, 403);
 
         return $user;
     }

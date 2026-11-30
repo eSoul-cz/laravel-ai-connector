@@ -12,8 +12,10 @@ use DateTimeInterface;
 use ESoul\LaravelAiConnector\AiConnector;
 use ESoul\LaravelAiConnector\Registration\ClientStore;
 use Esoul\LaravelCqrs\Facades\QueryBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
+use LogicException;
 
 /**
  * The base of the content tools of `laravel-cms` (ADR-0004, Decision 9). A content tool reads pages through the Application's queries
@@ -45,12 +47,18 @@ abstract class CmsTool extends ConnectorTool
     }
 
     /** The name of the assistant the user connected ("Claude", "ChatGPT"), which a revision shows as "<user> via <assistant>". */
-    protected function assistantName(User $user): ?string
+    protected function assistantName(Authenticatable $user): ?string
     {
         $token = AiConnector::accessToken($user);
         $name = $token === null ? null : app(ClientStore::class)->find($token->clientId)?->name;
 
         return $name === null || $name === '' ? null : $name;
+    }
+
+    /** The commands of the content layer take the `User` of the application: the principal of this variant is one, any other is a setup error. */
+    protected function author(Authenticatable $user): User
+    {
+        return $user instanceof User ? $user : throw new LogicException('The content tools of the AI connector act as an ' . User::class . ', not as ' . $user::class . '.');
     }
 
     /**

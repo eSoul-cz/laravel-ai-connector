@@ -14,8 +14,8 @@ use SplFileInfo;
 /**
  * The rules of ADR-0004, Decision 8, for the classes of the AI connector's tools (`App\Infrastructure\Mcp\Tools`), the way
  * LayerRules holds the layer rules: a tool only reads or proposes. It writes no model, sends no mail or message, calls no URL, runs no
- * query of its own and no command outside the allowlist (`tests/Support/AiConnector/allowed-commands.json`, named in the pull request
- * that adds a tool). It calls Application commands and queries with the user, through the `CommandBus` and `QueryBus` facades.
+ * query of its own, no command outside the allowlist (`tests/Support/AiConnector/allowed-commands.json`, named in the pull request
+ * that adds a tool) and no model but the principal it acts as (`allowed-models.json`). It calls Application commands and queries with the user, through the `CommandBus` and `QueryBus` facades.
  *
  * Every rule returns its violations; an empty list means the rule holds. ConnectorToolRuleDetectionTest proves that each rule reports a
  * breach, so a pass over a project without tools is not vacuous. A violation is fixed in the tool, never by loosening a rule.
@@ -56,9 +56,6 @@ final class ConnectorToolRules
         'Laravel\Passport',
     ];
 
-    /** The one model a tool may name: the user it acts as. Everything else goes through an Application command or query. */
-    private const array ALLOWED_MODELS = ['App\Infrastructure\Models\User'];
-
     private const string MODELS = 'App\Infrastructure\Models';
 
     /** Functions that write, send, call out or run something. */
@@ -82,10 +79,12 @@ final class ConnectorToolRules
     /**
      * @param  list<array{0: SourceFile, 1: ToolSource}>  $tools
      * @param  list<string>  $allowedCommands  fully qualified class names of the commands a tool may use
+     * @param  list<string>|null  $allowedModels  the models a tool may name (the principal it acts as); null reads allowed-models.json
      * @return list<Violation>
      */
-    public static function dependencies(array $tools, array $allowedCommands): array
+    public static function dependencies(array $tools, array $allowedCommands, ?array $allowedModels = null): array
     {
+        $allowedModels ??= self::allowedModels();
         $violations = [];
         $rule = 'A tool only reads or proposes: no write, mail, notification, outbound call, raw query, process, job or model of its own; commands come from the allowlist';
 
@@ -93,7 +92,7 @@ final class ConnectorToolRules
             foreach ($file->dependencies as $dependency) {
                 $name = $dependency['name'];
                 $forbidden = self::within($name, self::FORBIDDEN_DEPENDENCIES)
-                    || (self::within($name, [self::MODELS]) && ! self::within($name, self::ALLOWED_MODELS))
+                    || (self::within($name, [self::MODELS]) && ! self::within($name, $allowedModels))
                     || (self::within($name, [self::COMMANDS]) && ! in_array(self::bare($name), $allowedCommands, true));
 
                 if ($forbidden) {
@@ -236,6 +235,28 @@ final class ConnectorToolRules
         $commands = is_array($data) && is_array($data['commands'] ?? null) ? $data['commands'] : [];
 
         return array_values(array_filter($commands, is_string(...)));
+    }
+
+    /**
+     * The models a tool may name, from tests/Support/AiConnector/allowed-models.json: the principal it acts as, `User` by default (a
+     * layer whose principal is another model merges that model into the file). Everything else goes through an Application command or
+     * query, so the rule stays strict until a layer names a principal.
+     *
+     * @return list<string>
+     */
+    public static function allowedModels(): array
+    {
+        $file = dirname(__DIR__) . '/AiConnector/allowed-models.json';
+
+        try {
+            $data = json_decode((string) file_get_contents($file), true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw new InvalidArgumentException($file . ' is not valid JSON: ' . $exception->getMessage(), 0, $exception);
+        }
+
+        $models = is_array($data) && is_array($data['models'] ?? null) ? $data['models'] : [];
+
+        return array_values(array_filter($models, is_string(...)));
     }
 
     /** @param  list<Violation>  $violations */

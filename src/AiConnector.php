@@ -130,6 +130,32 @@ final class AiConnector
         return true;
     }
 
+    /**
+     * The auth provider that finds the user of a token, and that a token is bound to (`oauth_access_tokens.user_provider`). A
+     * guard the application defined in `config/auth.php` keeps its own provider; otherwise it is `ai-connector.user_provider`, else
+     * the provider of `ai-connector.web_guard` (the default guard when that is null), else `users`. It is read when it is needed,
+     * not when the package registers, so a value that application providers or the environment set later still counts.
+     */
+    public static function userProvider(): string {
+        $defined = config('auth.guards.' . self::GUARD . '.provider');
+
+        if (is_string($defined) && $defined !== '') {
+            return $defined;
+        }
+
+        $configured = config('ai-connector.user_provider');
+
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        $guard = config('ai-connector.web_guard');
+        $guard = is_string($guard) && $guard !== '' ? $guard : config('auth.defaults.guard', 'web');
+        $provider = is_string($guard) ? config('auth.guards.' . $guard . '.provider') : null;
+
+        return is_string($provider) && $provider !== '' ? $provider : 'users';
+    }
+
     /** The absolute URL of the MCP endpoint, which is the resource every token is bound to. */
     public static function mcpUrl(): string {
         return url(trim(config()->string('ai-connector.path'), '/'));

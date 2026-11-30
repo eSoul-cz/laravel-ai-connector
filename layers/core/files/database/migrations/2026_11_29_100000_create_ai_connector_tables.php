@@ -10,9 +10,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // The audit log: no arguments, only their size and hash. The user and the client are plain values, the log outlives both.
+        // The audit log: no arguments, only their size and hash. The principal (its auth provider and id, because ids of two providers
+        // collide) and the client are plain values, the log outlives both.
         Schema::create('ai_connector_tool_calls', function (Blueprint $table): void {
             $table->id();
+            $table->string('user_provider', 64)->nullable();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->string('client_id', 64)->nullable();
             $table->string('client_name')->nullable();
@@ -28,15 +30,19 @@ return new class extends Migration
             $table->unsignedInteger('duration_ms');
             $table->dateTime('called_at');
 
-            $table->index(['user_id', 'called_at'], 'ai_connector_calls_user_called_idx');
+            $table->index(['user_provider', 'user_id', 'called_at'], 'ai_connector_calls_user_called_idx');
             $table->index(['client_id', 'called_at'], 'ai_connector_calls_client_called_idx');
             $table->index('called_at', 'ai_connector_calls_called_idx');
         });
 
         Schema::create('ai_connector_user_blocks', function (Blueprint $table): void {
-            $table->foreignId('user_id')->primary()->constrained('users')->cascadeOnDelete();
+            // No foreign key: the principal may be in any table (`users`, a staff table), named by its auth provider and id.
+            $table->string('user_provider', 64);
+            $table->unsignedBigInteger('user_id');
             $table->dateTime('blocked_at');
             $table->unsignedBigInteger('blocked_by')->nullable();
+
+            $table->primary(['user_provider', 'user_id']);
         });
 
         Schema::create('ai_connector_settings', function (Blueprint $table): void {

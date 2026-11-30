@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
-use App\Infrastructure\Models\User;
 use Esoul\Cqrs\Contracts\CommandInterface;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Ends every connection of every user at once (`ai-connector:revoke-all`, the admin's emergency button). Clients stay known, so
@@ -15,5 +15,5 @@ use Esoul\Cqrs\Contracts\CommandInterface;
  */
 final readonly class RevokeAllConnectionsCommand implements CommandInterface
 {
-    public function __construct(public ?User $actingUser) {}
+    public function __construct(public ?Authenticatable $actingUser) {}
 }

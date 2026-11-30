@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\AiConnector;
 
 use App\Domain\AiConnector\ConnectorLevel;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Infrastructure\Models\ConnectorUserBlock;
 use App\Infrastructure\Models\User;
 use Tests\Support\AiConnector\InteractsWithConnector;
@@ -123,7 +124,7 @@ final class ConnectorToolTest extends TestCase
     {
         $admin = $this->admin();
         $this->actingAsConnector($admin);
-        ConnectorUserBlock::query()->create(['user_id' => $admin->id, 'blocked_at' => now()]);
+        ConnectorUserBlock::query()->create(['user_provider' => ConnectorPrincipal::provider(), 'user_id' => $admin->id, 'blocked_at' => now()]);
 
         self::assertTrue($this->connectorCallFailed($this->callConnectorTool('whoami')->assertOk()));
         $this->assertDatabaseHas('ai_connector_tool_calls', ['status' => 'denied', 'detail' => 'user_blocked']);

@@ -6,7 +6,7 @@ namespace Tests\Support\AiConnector;
 
 use App\Domain\AiConnector\ConnectorEffect;
 use App\Infrastructure\Mcp\Tools\ConnectorTool;
-use App\Infrastructure\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -23,7 +23,7 @@ final class ReadProbeTool extends ConnectorTool
         return ConnectorEffect::Read;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         return $request->get('fail') === true ? Response::error('Nothing like that here.') : Response::text('read');
     }

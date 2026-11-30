@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ESoul\LaravelAiConnector\Tests\Feature;
 
 use Closure;
+use ESoul\LaravelAiConnector\AiConnector;
 use ESoul\LaravelAiConnector\AiConnectorServiceProvider;
 use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
@@ -22,7 +23,8 @@ use ReflectionMethod;
 final class ProviderTest extends TestCase
 {
     public function test_the_guard_is_configured_on_the_users_provider(): void {
-        self::assertSame(['driver' => 'ai-connector', 'provider' => 'users'], config('auth.guards.ai-connector'));
+        self::assertSame(['driver' => 'ai-connector'], config('auth.guards.ai-connector'));
+        self::assertSame('users', AiConnector::userProvider());
     }
 
     /** @param  array<string, mixed>  $configuration */
@@ -32,7 +34,7 @@ final class ProviderTest extends TestCase
         $provider = new AiConnectorServiceProvider($this->laravel());
         new ReflectionMethod($provider, 'registerGuardConfiguration')->invoke($provider);
 
-        return config('auth.guards.ai-connector.provider');
+        return AiConnector::userProvider();
     }
 
     public function test_the_guard_finds_users_in_the_provider_of_the_guard_that_approves_connections(): void {

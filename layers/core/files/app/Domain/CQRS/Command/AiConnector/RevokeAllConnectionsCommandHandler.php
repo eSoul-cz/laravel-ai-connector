@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
 use Esoul\Cqrs\Contracts\CommandInterface;
@@ -18,6 +19,8 @@ use LogicException;
 #[HandlesCommand(RevokeAllConnectionsCommand::class)]
 final readonly class RevokeAllConnectionsCommandHandler implements CommandHandlerInterface
 {
+    public function __construct(private ConnectorPrincipalPolicy $principals) {}
+
     /**
      * Revokes every token and code of every client of the connector. It runs under the lock tokens are issued under
      * (AiConnector::withClientLock), on Passport's connection: a refresh that is in flight either finishes first, and its new
@@ -31,7 +34,7 @@ final readonly class RevokeAllConnectionsCommandHandler implements CommandHandle
             throw new LogicException('Unsupported command: ' . $command::class);
         }
 
-        if ($command->actingUser !== null && ! $command->actingUser->is_admin) {
+        if ($command->actingUser !== null && ! $this->principals->isAdministrator($command->actingUser)) {
             throw new AuthorizationException('Only an admin revokes every connection.');
         }
 

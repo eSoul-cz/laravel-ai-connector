@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
-use App\Infrastructure\Models\User;
 use Esoul\Cqrs\Contracts\CommandInterface;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Disables the connector for one user, or enables it again: every call of their connections is refused and they cannot approve a
@@ -16,7 +16,7 @@ use Esoul\Cqrs\Contracts\CommandInterface;
 final readonly class BlockConnectorUserCommand implements CommandInterface
 {
     public function __construct(
-        public ?User $actingUser,
+        public ?Authenticatable $actingUser,
         public int $userId,
         public bool $blocked,
     ) {}

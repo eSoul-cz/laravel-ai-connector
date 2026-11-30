@@ -32,6 +32,14 @@ return [
     /* The gate that says who may connect and keep using an assistant; admins by default (AiConnectorServiceProvider). */
     'ability' => 'ai-connector.use',
 
+    /*
+    | Who an assistant can act as and who administers the connections: a class that implements App\Application\Contract\AiConnector\
+    | ConnectorPrincipalPolicy. Null is the default, App\Infrastructure\AiConnector\UserPrincipalPolicy (administrators of `users`). A layer
+    | whose principals are another model sets it in .env.example: AI_CONNECTOR_PRINCIPAL_POLICY=App\Infrastructure\AiConnector\StaffPolicy,
+    | next to AI_CONNECTOR_WEB_GUARD and AI_CONNECTOR_USER_PROVIDER (the auth provider of the principals; blocks and audit rows are keyed by it).
+    */
+    'principal_policy' => env('AI_CONNECTOR_PRINCIPAL_POLICY'),
+
     /* Tools outside app/Infrastructure/Mcp/Tools (class names, each extends ConnectorTool). The server offers the tools of that directory by itself. */
     'tools' => [],
 

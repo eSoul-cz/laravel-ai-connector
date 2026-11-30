@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
-use App\Infrastructure\Models\User;
 use Esoul\Cqrs\Contracts\CommandInterface;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Ends one connection (one user, one assistant): its access and refresh tokens and its pending authorization codes. A person may end
@@ -16,7 +16,7 @@ use Esoul\Cqrs\Contracts\CommandInterface;
 final readonly class RevokeAssistantConnectionCommand implements CommandInterface
 {
     public function __construct(
-        public User $actingUser,
+        public Authenticatable $actingUser,
         public int $userId,
         public string $clientId,
     ) {}

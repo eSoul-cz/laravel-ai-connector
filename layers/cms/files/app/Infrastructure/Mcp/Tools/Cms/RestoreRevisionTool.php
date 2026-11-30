@@ -10,9 +10,9 @@ use App\Domain\Cms\PageRevisionNotRestorable;
 use App\Domain\Cms\RevisionSource;
 use App\Domain\CQRS\Command\Cms\RestorePageRevisionCommand;
 use App\Domain\CQRS\Query\Cms\GetPageRevisionQuery;
-use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -38,7 +38,7 @@ final class RestoreRevisionTool extends CmsTool
         return ConnectorEffect::Propose;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         if (($refused = $this->refuseUnknownArguments($request, ['revision_id'])) instanceof Response) {
             return $refused;
@@ -52,7 +52,7 @@ final class RestoreRevisionTool extends CmsTool
         }
 
         try {
-            $saved = CommandBus::dispatch(new RestorePageRevisionCommand($revisionId, RevisionSource::Assistant, $user, $this->assistantName($user)));
+            $saved = CommandBus::dispatch(new RestorePageRevisionCommand($revisionId, RevisionSource::Assistant, $this->author($user), $this->assistantName($user)));
         } catch (InvalidPageContent $invalid) {
             return $this->refusedContent($invalid);
         } catch (PageRevisionNotRestorable $blocked) {

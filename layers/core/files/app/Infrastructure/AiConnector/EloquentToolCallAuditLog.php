@@ -25,6 +25,7 @@ final class EloquentToolCallAuditLog implements ToolCallAuditLog
         $affected = array_map(static fn (array $ids): array => array_slice($ids, 0, self::MAX_AFFECTED_IDS), $record->affected);
 
         ConnectorToolCall::query()->create([
+            'user_provider' => $record->userProvider,
             'user_id' => $record->userId,
             'client_id' => $record->clientId,
             'client_name' => is_string($clientName) ? $clientName : null,
@@ -48,6 +49,7 @@ final class EloquentToolCallAuditLog implements ToolCallAuditLog
             'effect' => $record->effect->value,
             'status' => $record->status->value,
             'detail' => $record->detail,
+            'user_provider' => $record->userProvider,
             'user_id' => $record->userId,
             'client_id' => $record->clientId,
             'duration_ms' => $record->durationMs,

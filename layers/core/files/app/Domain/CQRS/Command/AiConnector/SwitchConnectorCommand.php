@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
-use App\Infrastructure\Models\User;
 use Esoul\Cqrs\Contracts\CommandInterface;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Turns the connector off or on at runtime, without a deploy (the admin's toggle on the connections page and the commands
@@ -16,7 +16,7 @@ use Esoul\Cqrs\Contracts\CommandInterface;
 final readonly class SwitchConnectorCommand implements CommandInterface
 {
     public function __construct(
-        public ?User $actingUser,
+        public ?Authenticatable $actingUser,
         public bool $on,
     ) {}
 }

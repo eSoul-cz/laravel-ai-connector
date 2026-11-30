@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Filament\Pages;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Application\Contract\AiConnector\ConnectorSwitch;
 use App\Application\Dto\AiConnector\AssistantConnection;
 use App\Domain\AiConnector\ConnectionNotFound;
@@ -13,8 +14,7 @@ use App\Domain\CQRS\Command\AiConnector\RevokeAssistantConnectionCommand;
 use App\Domain\CQRS\Command\AiConnector\RevokeConnectorClientCommand;
 use App\Domain\CQRS\Command\AiConnector\SwitchConnectorCommand;
 use App\Domain\CQRS\Query\AiConnector\ListAssistantConnectionsQuery;
-use App\Infrastructure\Models\ConnectorUserBlock;
-use App\Infrastructure\Models\User;
+use App\Infrastructure\AiConnector\ConnectorAccess;
 use BackedEnum;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
@@ -32,6 +32,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -88,9 +89,9 @@ final class ConnectedAssistants extends Page implements HasTable
             ->records(fn (array $filters): array => $this->rows($filters))
             ->columns([
                 TextColumn::make('clientName')->label(__('ai-connector.page.client'))->weight('bold')->description(fn (array $record): ?string => is_string($record['clientUrl'] ?? null) ? $record['clientUrl'] : null),
-                TextColumn::make('userName')->label(__('ai-connector.page.user'))->visible(fn (): bool => $this->user()->is_admin),
+                TextColumn::make('userName')->label(__('ai-connector.page.user'))->visible(fn (): bool => $this->isAdmin()),
                 TextColumn::make('level')->label(__('ai-connector.page.level'))->badge()->formatStateUsing(fn (string $state): string => $this->label('ai-connector.levels.' . $state)),
-                TextColumn::make('blocked')->label(__('ai-connector.page.blocked'))->badge()->color('danger')->visible(fn (): bool => $this->user()->is_admin)->formatStateUsing(fn (mixed $state): ?string => $state === true ? $this->label('ai-connector.page.blocked') : null),
+                TextColumn::make('blocked')->label(__('ai-connector.page.blocked'))->badge()->color('danger')->visible(fn (): bool => $this->isAdmin())->formatStateUsing(fn (mixed $state): ?string => $state === true ? $this->label('ai-connector.page.blocked') : null),
                 TextColumn::make('connectedAt')->label(__('ai-connector.page.connected_at')),
                 TextColumn::make('lastUsedAt')->label(__('ai-connector.page.last_used_at'))->placeholder(__('ai-connector.page.never')),
             ])
@@ -98,7 +99,7 @@ final class ConnectedAssistants extends Page implements HasTable
                 Filter::make('everybody')
                     ->label(__('ai-connector.page.everybody'))
                     ->toggle()
-                    ->visible(fn (): bool => $this->user()->is_admin),
+                    ->visible(fn (): bool => $this->isAdmin()),
             ])
             ->recordActions([
                 Action::make('revoke')
@@ -134,7 +135,7 @@ final class ConnectedAssistants extends Page implements HasTable
                     ->requiresConfirmation()
                     ->modalHeading(__('ai-connector.page.revoke_client_heading'))
                     ->modalDescription(__('ai-connector.page.revoke_client_description'))
-                    ->visible(fn (): bool => $this->user()->is_admin)
+                    ->visible(fn (): bool => $this->isAdmin())
                     ->action(function (array $record): void {
                         $clientId = $record['clientId'] ?? null;
 
@@ -156,7 +157,7 @@ final class ConnectedAssistants extends Page implements HasTable
                 Action::make('toggleBlock')
                     ->label(fn (array $record): string => __(($record['blocked'] ?? false) === true ? 'ai-connector.page.unblock_user' : 'ai-connector.page.block_user'))
                     ->icon(Heroicon::OutlinedLockClosed)
-                    ->visible(fn (): bool => $this->user()->is_admin)
+                    ->visible(fn (): bool => $this->isAdmin())
                     ->action(function (array $record): void {
                         $userId = $record['userId'] ?? null;
 
@@ -186,7 +187,7 @@ final class ConnectedAssistants extends Page implements HasTable
                 ->requiresConfirmation()
                 ->modalHeading(__('ai-connector.page.switch_off_heading'))
                 ->modalDescription(__('ai-connector.page.switch_off_description'))
-                ->visible(fn (): bool => $this->user()->is_admin && $this->connectorIsOn())
+                ->visible(fn (): bool => $this->isAdmin() && $this->connectorIsOn())
                 ->action(function (): void {
                     CommandBus::dispatch(new SwitchConnectorCommand($this->user(), false));
                     $this->flushCachedTableRecords();
@@ -195,7 +196,7 @@ final class ConnectedAssistants extends Page implements HasTable
             Action::make('switchOn')
                 ->label(__('ai-connector.page.switch_on'))
                 ->icon(Heroicon::OutlinedPower)
-                ->visible(fn (): bool => $this->user()->is_admin && ! $this->connectorIsOn())
+                ->visible(fn (): bool => $this->isAdmin() && ! $this->connectorIsOn())
                 ->action(function (): void {
                     CommandBus::dispatch(new SwitchConnectorCommand($this->user(), true));
                     $this->flushCachedTableRecords();
@@ -212,7 +213,7 @@ final class ConnectedAssistants extends Page implements HasTable
                         ->options(fn (): array => $this->blockedUsers())
                         ->required(),
                 ])
-                ->visible(fn (): bool => $this->user()->is_admin && $this->blockedUsers() !== [])
+                ->visible(fn (): bool => $this->isAdmin() && $this->blockedUsers() !== [])
                 ->action(function (array $data): void {
                     $userId = $data['user_id'] ?? null;
 
@@ -230,13 +231,7 @@ final class ConnectedAssistants extends Page implements HasTable
     /** @return array<int, string> the names of the blocked users, by id */
     private function blockedUsers(): array
     {
-        $options = [];
-
-        foreach (User::query()->whereIn('id', ConnectorUserBlock::query()->select('user_id'))->orderBy('name')->pluck('name', 'id') as $id => $name) {
-            $options[(int) $id] = is_string($name) ? $name : (string) $id;
-        }
-
-        return $options;
+        return app(ConnectorAccess::class)->blockedPrincipals();
     }
 
     /**
@@ -246,7 +241,7 @@ final class ConnectedAssistants extends Page implements HasTable
     private function rows(array $filters): array
     {
         $user = $this->user();
-        $everybody = $user->is_admin && data_get($filters, 'everybody.isActive') === true;
+        $everybody = $this->isAdmin() && data_get($filters, 'everybody.isActive') === true;
         $rows = [];
 
         /** @var list<AssistantConnection> $connections */
@@ -281,12 +276,17 @@ final class ConnectedAssistants extends Page implements HasTable
         return app(ConnectorSwitch::class)->isOn();
     }
 
-    private function user(): User
+    private function user(): Authenticatable
     {
         $user = auth()->user();
 
-        abort_unless($user instanceof User, 403);
+        abort_unless($user instanceof Authenticatable, 403);
 
         return $user;
+    }
+
+    private function isAdmin(): bool
+    {
+        return app(ConnectorPrincipalPolicy::class)->isAdministrator($this->user());
     }
 }

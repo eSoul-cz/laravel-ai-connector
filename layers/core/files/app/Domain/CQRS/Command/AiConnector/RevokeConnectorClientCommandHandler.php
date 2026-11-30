@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Domain\AiConnector\ConnectionNotFound;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
@@ -19,6 +20,8 @@ use LogicException;
 #[HandlesCommand(RevokeConnectorClientCommand::class)]
 final readonly class RevokeConnectorClientCommandHandler implements CommandHandlerInterface
 {
+    public function __construct(private ConnectorPrincipalPolicy $principals) {}
+
     /**
      * Revokes a client of the connector (an assistant) for everybody: the client itself, which is then refused from now on, and
      * all its tokens and codes. It runs under the lock tokens are issued under (AiConnector::withClientLock) on Passport's
@@ -32,7 +35,7 @@ final readonly class RevokeConnectorClientCommandHandler implements CommandHandl
             throw new LogicException('Unsupported command: ' . $command::class);
         }
 
-        if ($command->actingUser !== null && ! $command->actingUser->is_admin) {
+        if ($command->actingUser !== null && ! $this->principals->isAdministrator($command->actingUser)) {
             throw new AuthorizationException('Only an admin revokes an assistant for everybody.');
         }
 

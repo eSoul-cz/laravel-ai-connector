@@ -6,8 +6,8 @@ namespace App\Infrastructure\Mcp\Tools\Cms;
 
 use App\Domain\AiConnector\ConnectorEffect;
 use App\Domain\CQRS\Query\Cms\ListBlockTypesQuery;
-use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\QueryBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -25,7 +25,7 @@ final class ListBlockTypesTool extends CmsTool
         return ConnectorEffect::Read;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         if (($refused = $this->refuseUnknownArguments($request, [])) instanceof Response) {
             return $refused;

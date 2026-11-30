@@ -7,8 +7,8 @@ namespace App\Infrastructure\Mcp\Tools\Cms;
 use App\Application\Dto\Cms\PendingRevision;
 use App\Domain\AiConnector\ConnectorEffect;
 use App\Domain\CQRS\Query\Cms\GetPageQuery;
-use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\QueryBus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -34,7 +34,7 @@ final class GetPageTool extends CmsTool
         return ConnectorEffect::Read;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         if (($refused = $this->refuseUnknownArguments($request, ['page_id'])) instanceof Response) {
             return $refused;

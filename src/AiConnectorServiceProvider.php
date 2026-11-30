@@ -74,26 +74,9 @@ final class AiConnectorServiceProvider extends ServiceProvider
             return;
         }
 
-        config()->set('auth.guards.' . AiConnector::GUARD, ['driver' => AiConnector::GUARD, 'provider' => $this->userProvider()]);
-    }
-
-    /**
-     * The provider that finds the user of a token: `user_provider`, else the provider of the guard the person approved the
-     * connection with (`web_guard`, or the default guard). A token holds only the user's id, so it must be looked up in the
-     * provider the approving guard used, or an id could name another person in another provider.
-     */
-    private function userProvider(): string {
-        $configured = config('ai-connector.user_provider');
-
-        if (is_string($configured) && $configured !== '') {
-            return $configured;
-        }
-
-        $guard = config('ai-connector.web_guard');
-        $guard = is_string($guard) && $guard !== '' ? $guard : config('auth.defaults.guard', 'web');
-        $provider = is_string($guard) ? config('auth.guards.' . $guard . '.provider') : null;
-
-        return is_string($provider) && $provider !== '' ? $provider : 'users';
+        // No provider is written here: a guard the application defines names its own, and the package's one asks
+        // AiConnector::userProvider() when it is created, so `user_provider` and `web_guard` set later still count.
+        config()->set('auth.guards.' . AiConnector::GUARD, ['driver' => AiConnector::GUARD]);
     }
 
     private function registerServices(): void {
@@ -141,16 +124,17 @@ final class AiConnectorServiceProvider extends ServiceProvider
     }
 
     private function registerGuard(): void {
-        Auth::extend(AiConnector::GUARD, function (Application $app, string $name, array $config): ConnectorGuard {
-            $provider = $config['provider'] ?? null;
-            $users = Auth::createUserProvider(is_string($provider) ? $provider : null)
-                ?? throw new LogicException("The user provider of the [{$name}] guard is not defined in config/auth.php.");
+        Auth::extend(AiConnector::GUARD, function (Application $app, string $name): ConnectorGuard {
+            $provider = AiConnector::userProvider();
+            $users = Auth::createUserProvider($provider)
+                ?? throw new LogicException("The user provider [{$provider}] of the [{$name}] guard is not defined in config/auth.php.");
 
             $guard = new ConnectorGuard(
                 $app->make(ResourceServer::class),
                 $users,
                 $app->make(ClientStore::class),
                 $app->make(Request::class),
+                $provider,
             );
 
             $app->rebinding('request', static function (Application $app, Request $request) use ($guard): void {

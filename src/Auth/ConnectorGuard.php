@@ -41,6 +41,7 @@ final class ConnectorGuard implements Guard
         UserProvider $provider,
         private readonly ClientStore $clients,
         private Request $request,
+        private readonly ?string $providerName = null,
     ) {
         $this->provider = $provider;
     }
@@ -108,6 +109,14 @@ final class ConnectorGuard implements Guard
         $clientId = $token->getAttribute('client_id');
 
         if ( ! is_string($clientId) || $this->clients->find($clientId) === null) {
+            return null;
+        }
+
+        // A token holds only an id: it belongs to the provider it was issued for, and never finds a user of another one. A token from
+        // before the column existed (null) is taken as it was: it was always looked up in the guard's provider.
+        $issuedFor = $token->getAttribute('user_provider');
+
+        if ($this->providerName !== null && is_string($issuedFor) && $issuedFor !== '' && $issuedFor !== $this->providerName) {
             return null;
         }
 

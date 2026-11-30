@@ -6,6 +6,7 @@ namespace Tests\Feature\AiConnector;
 
 use App\Application\Contract\AiConnector\ConnectorSwitch;
 use App\Domain\AiConnector\ConnectorLevel;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Domain\CQRS\Command\AiConnector\BlockConnectorUserCommand;
 use App\Domain\CQRS\Command\AiConnector\RevokeAssistantConnectionCommand;
 use App\Infrastructure\Models\ConnectorUserBlock;
@@ -158,7 +159,7 @@ final class ConnectedAssistantsPageTest extends TestCase
         $this->actingAs($admin)->from(route('ai-connector.assistants.index'))
             ->put(route('ai-connector.assistants.block', $other->id))
             ->assertSessionHas('status', 'The connector is disabled for this user.');
-        self::assertTrue(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+        self::assertTrue(ConnectorUserBlock::blocks(ConnectorPrincipal::provider(), $other->id));
 
         $this->from(route('ai-connector.assistants.index', ['everybody' => 1]))
             ->get(route('ai-connector.assistants.index', ['everybody' => 1]))
@@ -167,7 +168,7 @@ final class ConnectedAssistantsPageTest extends TestCase
         $this->from(route('ai-connector.assistants.index'))
             ->delete(route('ai-connector.assistants.unblock', $other->id))
             ->assertSessionHas('status', 'The connector is enabled for this user again.');
-        self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+        self::assertFalse(ConnectorUserBlock::blocks(ConnectorPrincipal::provider(), $other->id));
     }
 
     public function test_a_blocked_user_without_a_connection_is_listed_and_unblocked_from_the_page(): void
@@ -191,7 +192,7 @@ final class ConnectedAssistantsPageTest extends TestCase
 
         $this->delete(route('ai-connector.assistants.unblock', $other->id))->assertRedirect();
 
-        self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+        self::assertFalse(ConnectorUserBlock::blocks(ConnectorPrincipal::provider(), $other->id));
     }
 
     public function test_an_admin_chooses_a_user_without_any_connection_to_block(): void

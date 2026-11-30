@@ -8,6 +8,7 @@ use App\Application\Contract\AiConnector\ToolCallAuditLog;
 use App\Application\Dto\AiConnector\ToolCallRecord;
 use App\Domain\AiConnector\ArgumentFingerprint;
 use App\Domain\AiConnector\ConnectorLevel;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Infrastructure\Models\ConnectorToolCall;
 use App\Infrastructure\Models\User;
 use DateTimeInterface;
@@ -43,6 +44,7 @@ final class AuditLogTest extends TestCase
 
         $call = ConnectorToolCall::query()->firstOrFail();
         self::assertSame($admin->id, $call->user_id);
+        self::assertSame(ConnectorPrincipal::provider(), $call->user_provider);
         self::assertSame($this->connectorClientId, $call->client_id);
         self::assertSame('Claude', $call->client_name);
         self::assertSame(80, strlen((string) $call->token_id));

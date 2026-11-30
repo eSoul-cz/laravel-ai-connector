@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\CQRS\Command\AiConnector;
 
+use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Domain\AiConnector\ConnectionNotFound;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
 use Esoul\Cqrs\Contracts\CommandInterface;
 use ESoul\LaravelAiConnector\AiConnector;
+use Illuminate\Database\Eloquent\Builder;
 use Laravel\Passport\AuthCode;
 use Laravel\Passport\Client;
 use Laravel\Passport\RefreshToken;
@@ -18,6 +21,8 @@ use LogicException;
 #[HandlesCommand(RevokeAssistantConnectionCommand::class)]
 final readonly class RevokeAssistantConnectionCommandHandler implements CommandHandlerInterface
 {
+    public function __construct(private ConnectorPrincipalPolicy $principals) {}
+
     /**
      * Revokes the connection of one user to one assistant: its tokens, their refresh tokens and the codes not yet exchanged. It
      * runs under the lock tokens are issued under (AiConnector::withClientLock) on Passport's connection, so a refresh in flight
@@ -32,7 +37,10 @@ final readonly class RevokeAssistantConnectionCommandHandler implements CommandH
         }
 
         // Somebody else's connection is reported as missing: a person who may not touch it learns nothing about it.
-        if ($command->actingUser->id !== $command->userId && ! $command->actingUser->is_admin) {
+        // One's own connection: the same id and the same provider (an actor of another provider with this id is somebody else).
+        $own = ConnectorPrincipal::id($command->actingUser) === $command->userId && ConnectorPrincipal::isOfProvider($command->actingUser, $this->principals->find($command->userId));
+
+        if ( ! $own && ! $this->principals->isAdministrator($command->actingUser)) {
             throw new ConnectionNotFound($command->clientId, $command->userId);
         }
 
@@ -47,7 +55,11 @@ final readonly class RevokeAssistantConnectionCommandHandler implements CommandH
         }
 
         return AiConnector::withClientLock([$command->clientId], static function () use ($command): int {
-            $connection = static fn () => Token::query()->where('user_id', $command->userId)->where('client_id', $command->clientId);
+            // This provider's principal only: a principal of another provider with the same id keeps their connection.
+            $connection = static fn () => Token::query()
+                ->where('user_id', $command->userId)
+                ->where('client_id', $command->clientId)
+                ->where(static fn (Builder $token) => $token->where('user_provider', ConnectorPrincipal::provider())->orWhereNull('user_provider'));
 
             $revoked = $connection()->where('revoked', false)->update(['revoked' => true]);
 

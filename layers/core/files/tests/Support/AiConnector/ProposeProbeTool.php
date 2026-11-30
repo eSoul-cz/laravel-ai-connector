@@ -6,7 +6,7 @@ namespace Tests\Support\AiConnector;
 
 use App\Domain\AiConnector\ConnectorEffect;
 use App\Infrastructure\Mcp\Tools\ConnectorTool;
-use App\Infrastructure\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -28,7 +28,7 @@ final class ProposeProbeTool extends ConnectorTool
         return ConnectorEffect::Propose;
     }
 
-    protected function execute(Request $request, User $user): Response|ResponseFactory
+    protected function execute(Request $request, Authenticatable $user): Response|ResponseFactory
     {
         $this->touched('page', 3, 4);
 
@@ -40,7 +40,7 @@ final class ProposeProbeTool extends ConnectorTool
         };
     }
 
-    private function refuse(User $user): Response
+    private function refuse(Authenticatable $user): Response
     {
         $this->authorizeFor($user, 'never-allowed');
 
