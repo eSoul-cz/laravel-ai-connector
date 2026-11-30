@@ -1,0 +1,7 @@
+{
+    "commands": [
+        "App\\Domain\\CQRS\\Command\\Catalogue\\CreateProductDraftCommand",
+        "App\\Domain\\CQRS\\Command\\Catalogue\\ProposeProductCollectionsCommand",
+        "App\\Domain\\CQRS\\Command\\Catalogue\\ProposeProductTextsCommand"
+    ]
+}
