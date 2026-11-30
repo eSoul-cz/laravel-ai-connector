@@ -18,6 +18,9 @@ use Tests\Support\Architecture\Violation;
  */
 final class ConnectorToolRuleDetectionTest extends TestCase
 {
+    /** The principal model of a variant with the customer `User`, so these tests do not depend on the file of the variant they run in. */
+    private const array USER = ['App\Infrastructure\Models\User'];
+
     private const string COMPLIANT = <<<'PHP'
         <?php
         namespace App\Infrastructure\Mcp\Tools\Cms;
@@ -104,7 +107,7 @@ final class ConnectorToolRuleDetectionTest extends TestCase
     {
         $tool = self::tool("<?php\nnamespace App\\Infrastructure\\Mcp\\Tools;\n" . $code . "\n");
 
-        $violations = ConnectorToolRules::dependencies([$tool], ['App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand']);
+        $violations = ConnectorToolRules::dependencies([$tool], ['App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand'], self::USER);
 
         self::assertSame($expected, array_map(static fn (Violation $violation): string => $violation->subject, $violations));
     }
@@ -113,7 +116,7 @@ final class ConnectorToolRuleDetectionTest extends TestCase
     {
         $tool = self::tool(self::COMPLIANT);
 
-        self::assertSame([], ConnectorToolRules::dependencies([$tool], ['App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand']));
+        self::assertSame([], ConnectorToolRules::dependencies([$tool], ['App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand'], self::USER));
         self::assertSame([], ConnectorToolRules::calls([$tool]));
         self::assertSame([], ConnectorToolRules::structure([$tool, self::tool("<?php\nnamespace App\\Infrastructure\\Mcp\\Tools;\nabstract class ConnectorTool {}\n", 'app/Infrastructure/Mcp/Tools/ConnectorTool.php')]));
     }
@@ -122,8 +125,8 @@ final class ConnectorToolRuleDetectionTest extends TestCase
     {
         $tool = self::tool("<?php\nuse App\\Infrastructure\\Models\\User;\nuse App\\Domain\\CQRS\\Command\\Cms\\ProposePageRevisionCommand;\n");
 
-        self::assertSame([], ConnectorToolRules::dependencies([$tool], ['App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand']));
-        self::assertCount(1, ConnectorToolRules::dependencies([$tool], []));
+        self::assertSame([], ConnectorToolRules::dependencies([$tool], ['App\Domain\CQRS\Command\Cms\ProposePageRevisionCommand'], self::USER));
+        self::assertCount(1, ConnectorToolRules::dependencies([$tool], [], self::USER));
     }
 
     public function test_a_model_is_allowed_only_when_the_list_names_it(): void

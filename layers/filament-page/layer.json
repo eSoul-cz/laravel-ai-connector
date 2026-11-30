@@ -1,0 +1,3 @@
+{
+    "description": "The connections page of the AI connector as a Filament page, for the Filament variants of the addon and for laravel-lunar: 'Connected assistants' (App\\Infrastructure\\Filament\\Pages\\ConnectedAssistants). A person lists and disconnects their own assistants; an admin sees everybody's, disconnects an assistant for every user, blocks a user, and switches the whole connector off or on. The page takes the signed-in person from the guard of the panel it is in (Filament::auth()), so it serves the admin panel and Lunar's panel alike. It is a file of its own so that the layers `filament` (discovered from app/Infrastructure/Filament/Pages in the admin panel) and `lunar` (registered into Lunar's panel) share it."
+}

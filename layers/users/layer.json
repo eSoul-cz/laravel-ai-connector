@@ -1,0 +1,3 @@
+{
+    "description": "The customer `User` as the principal of the AI connector (every variant of the addon except laravel-lunar, whose principals are the Lunar staff): HasApiTokens and the OAuth interface on User (slots user-traits and user-interfaces), App\\Infrastructure\\AiConnector\\UserPrincipalPolicy (the default ConnectorPrincipalPolicy: administrators, users.is_admin), User in tests/Support/AiConnector/allowed-models.json, and the feature tests of the connector for a User principal (access checks, audit, consent screen, connections, switches, revocation, limits, the principal contract)."
+}

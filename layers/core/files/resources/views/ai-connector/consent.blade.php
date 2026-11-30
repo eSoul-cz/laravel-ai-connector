@@ -39,7 +39,7 @@
 <body>
 <main>
     <h1>{{ __('ai-connector.consent.heading', ['client' => $clientName, 'app' => config('app.name')]) }}</h1>
-    <p class="muted">{{ __('ai-connector.consent.signed_in_as', ['user' => $user->name]) }}</p>
+    <p class="muted">{{ __('ai-connector.consent.signed_in_as', ['user' => app(\App\Application\Contract\AiConnector\ConnectorPrincipalPolicy::class)->displayName($user)]) }}</p>
     @if ($clientUrl !== null)
         <p class="muted"><code>{{ __('ai-connector.consent.client_url', ['url' => $clientUrl]) }}</code></p>
     @endif

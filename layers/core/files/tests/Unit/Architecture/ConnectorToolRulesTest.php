@@ -55,7 +55,7 @@ final class ConnectorToolRulesTest extends TestCase
     {
         $models = ConnectorToolRules::allowedModels();
 
-        self::assertContains('App\Infrastructure\Models\User', $models);
+        self::assertNotSame([], $models, 'No layer of this variant names the principal model of the connector in allowed-models.json.');
 
         foreach ($models as $model) {
             self::assertTrue(class_exists($model), "{$model} in allowed-models.json is not a class.");

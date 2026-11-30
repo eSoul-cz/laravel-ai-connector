@@ -238,8 +238,8 @@ final class ConnectorToolRules
     }
 
     /**
-     * The models a tool may name, from tests/Support/AiConnector/allowed-models.json: the principal it acts as, `User` by default (a
-     * layer whose principal is another model merges that model into the file). Everything else goes through an Application command or
+     * The models a tool may name, from tests/Support/AiConnector/allowed-models.json: the principal it acts as (the layer of the variant that
+     * brings the principal merges its model into the file: `User` in the layer `users`, `Staff` in `lunar`). Everything else goes through an Application command or
      * query, so the rule stays strict until a layer names a principal.
      *
      * @return list<string>
