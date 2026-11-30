@@ -9,6 +9,10 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+## 0.1.1 - 2026-11-30
+
+A patch of the package: the guard's user provider is resolved when the guard is created, and access tokens carry their provider (a token of another provider, or of none, is refused). The addon's `core` requires `^0.1.1`. The live check against Claude and ChatGPT still gates `0.2.0`.
+
 ### 2026-11-30: Addon layer `lunar`: the Lunar staff connect assistants in `laravel-lunar`, customers never
 
 Affects: addon `ai-connector` / the new layers `lunar` (the staff as principals), `users` (the customer `User` as the principal) and `filament-page` (the page, shared); layers `core` (the default policy and the Passport traits of `User` moved out; `AiConnectorServiceProvider` names the provider of `lunar` in its list of layer providers and resolves the default policy by class name; the consent screen takes the name from the policy; `allowed-models.json` starts empty; the tests of the architecture rules do not depend on it), `filament` (the page and its guard handling moved to `filament-page`); variants `laravel-lunar` (new: `core`, `filament-page`, `lunar`) and, with the layer names changed only, `laravel-filament`, `laravel-inertia-filament`, `laravel-cms` and `laravel-inertia`; `docs/ai-connector.md`, the client guide, README and ADR-0001 (Decisions 3 and 4).
