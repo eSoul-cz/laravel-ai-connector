@@ -71,16 +71,12 @@ final class AiConnectorServiceProvider extends ServiceProvider
 
     private function registerGuardConfiguration(): void {
         if (config('auth.guards.' . AiConnector::GUARD) !== null) {
-            AiConnector::manageGuardProvider(null);
-
             return;
         }
 
-        // The provider written here is the one known now. The guard asks AiConnector::userProvider() again when it is created, so
-        // `user_provider` and `web_guard` set by an application provider or the environment later still count.
-        $provider = AiConnector::userProvider();
-        AiConnector::manageGuardProvider($provider);
-        config()->set('auth.guards.' . AiConnector::GUARD, ['driver' => AiConnector::GUARD, 'provider' => $provider]);
+        // No provider is written here: a guard the application defines names its own, and the package's one asks
+        // AiConnector::userProvider() when it is created, so `user_provider` and `web_guard` set later still count.
+        config()->set('auth.guards.' . AiConnector::GUARD, ['driver' => AiConnector::GUARD]);
     }
 
     private function registerServices(): void {

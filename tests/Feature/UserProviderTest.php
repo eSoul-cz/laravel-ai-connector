@@ -7,6 +7,7 @@ namespace ESoul\LaravelAiConnector\Tests\Feature;
 use ESoul\LaravelAiConnector\AiConnector;
 use ESoul\LaravelAiConnector\Auth\ConnectorGuard;
 use ESoul\LaravelAiConnector\Tests\Fixtures\Staff;
+use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Database\Schema\Blueprint;
@@ -93,6 +94,18 @@ final class UserProviderTest extends TestCase
         config(['auth.guards.ai-connector' => ['driver' => 'ai-connector', 'provider' => 'staff_users'], 'ai-connector.user_provider' => 'users']);
 
         self::assertSame('staff_users', AiConnector::userProvider());
+    }
+
+    public function test_an_explicit_guard_provider_wins_even_when_it_is_the_default_one(): void {
+        $this->useStaffProvider(asWebGuard: false);
+        config(['auth.guards.ai-connector' => ['driver' => 'ai-connector', 'provider' => 'users'], 'ai-connector.user_provider' => 'staff_users']);
+
+        self::assertSame('users', AiConnector::userProvider());
+        $guard = Auth::guard(AiConnector::GUARD);
+        self::assertInstanceOf(ConnectorGuard::class, $guard);
+        $provider = $guard->getProvider();
+        self::assertInstanceOf(EloquentUserProvider::class, $provider);
+        self::assertSame(User::class, $provider->getModel());
     }
 
     public function test_a_staff_member_connects_and_the_token_finds_the_staff_member(): void {
