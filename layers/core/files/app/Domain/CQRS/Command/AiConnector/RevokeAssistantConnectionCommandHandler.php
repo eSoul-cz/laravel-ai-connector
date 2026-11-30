@@ -7,7 +7,6 @@ namespace App\Domain\CQRS\Command\AiConnector;
 use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Domain\AiConnector\ConnectionNotFound;
 use App\Domain\AiConnector\ConnectorPrincipal;
-use App\Infrastructure\AiConnector\ConnectorAccess;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
 use Esoul\Cqrs\Contracts\CommandInterface;
@@ -22,7 +21,7 @@ use LogicException;
 #[HandlesCommand(RevokeAssistantConnectionCommand::class)]
 final readonly class RevokeAssistantConnectionCommandHandler implements CommandHandlerInterface
 {
-    public function __construct(private ConnectorPrincipalPolicy $principals, private ConnectorAccess $access) {}
+    public function __construct(private ConnectorPrincipalPolicy $principals) {}
 
     /**
      * Revokes the connection of one user to one assistant: its tokens, their refresh tokens and the codes not yet exchanged. It
@@ -39,7 +38,7 @@ final readonly class RevokeAssistantConnectionCommandHandler implements CommandH
 
         // Somebody else's connection is reported as missing: a person who may not touch it learns nothing about it.
         // One's own connection: the same id and the same provider (an actor of another provider with this id is somebody else).
-        $own = ConnectorPrincipal::id($command->actingUser) === $command->userId && $this->access->isOfProvider($command->actingUser);
+        $own = ConnectorPrincipal::id($command->actingUser) === $command->userId && ConnectorPrincipal::isOfProvider($command->actingUser, $this->principals->find($command->userId));
 
         if ( ! $own && ! $this->principals->isAdministrator($command->actingUser)) {
             throw new ConnectionNotFound($command->clientId, $command->userId);

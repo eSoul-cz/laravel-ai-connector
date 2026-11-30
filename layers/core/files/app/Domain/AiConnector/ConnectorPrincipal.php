@@ -30,4 +30,15 @@ final class ConnectorPrincipal
 
         return is_int($id) ? $id : null;
     }
+
+    /**
+     * Whether the actor is a principal of the configured provider: `$ofProvider`, what the policy finds for the actor's id (the
+     * principal of that provider with this id), is of the actor's kind. The id alone does not say (the pages hand over the user of the
+     * default guard, which can be a customer while the connector's principals are staff), so where the actor's id is compared with a
+     * connection's owner a match across providers must not count.
+     */
+    public static function isOfProvider(Authenticatable $actor, ?Authenticatable $ofProvider): bool
+    {
+        return $ofProvider !== null && $ofProvider::class === $actor::class;
+    }
 }
