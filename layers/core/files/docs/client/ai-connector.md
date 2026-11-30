@@ -11,7 +11,7 @@ Asistent **jen navrhuje**. Cokoli, co změní existující obsah, se nejprve ulo
 ## Co budete potřebovat
 
 - svůj účet do administrace aplikace. Asistenta smí připojit jen uživatel, který má přístup do administrace (tak je to ve výchozím nastavení; rozšíření oprávnění je rozhodnutí projektu),
-- adresu konektoru. Najdete ji v administraci na stránce **Připojení asistenti**; končí `/mcp` (například `https://vase-domena.example/mcp`),
+- adresu konektoru. Najdete ji na stránce **Připojení asistenti** (v administraci, nebo v aplikaci s vlastním přihlášením v nabídce vašeho účtu vpravo nahoře); končí `/mcp` (například `https://vase-domena.example/mcp`),
 - Claude (claude.ai nebo aplikace Claude) nebo ChatGPT. Vlastní konektory nejsou dostupné ve všech tarifech:
   - **Claude**: vlastní konektory jsou ve všech tarifech (v bezplatném jeden). V týmových a firemních tarifech (Team, Enterprise) je přidává vlastník organizace.
   - **ChatGPT**: vlastní MCP servery se přidávají v **Plugins** a nevyžadují vývojářský režim (ten potřebuje jen starší postup, viz níže). Akce, které něco navrhují, umí tarify Business a Enterprise/Edu, kde vlastní servery vytvářejí a zveřejňují správci organizace; v tarifu Pro konektor jen čte. Konektory fungují ve webové verzi.
@@ -58,7 +58,7 @@ Asistent pracuje pod vaším účtem a má jen vaše oprávnění. Přijdete-li 
 
 ## Odpojení
 
-Přístup zrušíte v administraci na stránce **Připojení asistenti** (tlačítko **Odpojit**), nebo odebráním konektoru v Claude či ChatGPT. Odpojení platí okamžitě. Správce vidí připojení všech uživatelů, může odpojit asistenta všem, zablokovat konektor jednomu uživateli, nebo celý konektor vypnout, bez nasazení.
+Přístup zrušíte na stránce **Připojení asistenti** (tlačítko **Odpojit**), nebo odebráním konektoru v Claude či ChatGPT. Odpojení platí okamžitě. Správce vidí připojení všech uživatelů, může odpojit asistenta všem, zablokovat konektor jednomu uživateli, nebo celý konektor vypnout, bez nasazení.
 
 ## Kam putují data
 

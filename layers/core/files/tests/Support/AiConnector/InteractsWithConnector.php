@@ -9,6 +9,7 @@ use App\Infrastructure\Models\User;
 use DateTimeImmutable;
 use ESoul\LaravelAiConnector\Oauth\AccessTokenRepository;
 use ESoul\LaravelAiConnector\Registration\ClientStore;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Bridge\AccessToken;
 use Laravel\Passport\Bridge\Client;
@@ -69,6 +70,35 @@ trait InteractsWithConnector
         $this->connectorClientId = $client->id;
 
         return $this;
+    }
+
+    /**
+     * What a layer's test of the sign-in checks: the login route the layer puts in .env.example (`AI_CONNECTOR_LOGIN_ROUTE`, what a
+     * deployment of the variant sets) is the one a signed-out person at the authorize step goes to, and it exists.
+     *
+     * @return TestResponse<Response> the answer to the guest's authorize request, with that route configured
+     */
+    protected function guestAtAuthorizeStepWithTheLoginOfEnvExample(): TestResponse
+    {
+        $this->prepareConnector();
+        preg_match('/^AI_CONNECTOR_LOGIN_ROUTE=(\S+)$/m', (string) file_get_contents(base_path('.env.example')), $matches);
+        self::assertArrayHasKey(1, $matches, 'The .env.example of this project does not name the login route of the AI connector (AI_CONNECTOR_LOGIN_ROUTE).');
+        self::assertTrue(Route::has($matches[1]), "The login route {$matches[1]} of .env.example does not exist.");
+        config()->set('ai-connector.login_route', $matches[1]);
+
+        $redirectUri = 'https://claude.ai/api/mcp/auth_callback';
+        $clientId = (string) $this->postJson('/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => [$redirectUri]])->assertCreated()->json('client_id');
+
+        return $this->get('/oauth/authorize?' . http_build_query([
+            'response_type' => 'code',
+            'client_id' => $clientId,
+            'redirect_uri' => $redirectUri,
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', 'a-verifier-that-is-long-enough-for-pkce-0123456789-abcdef', true)), '+/', '-_'), '='),
+            'code_challenge_method' => 'S256',
+            'state' => 'xyz',
+            'scope' => 'read',
+            'resource' => url('/mcp'),
+        ]));
     }
 
     /**

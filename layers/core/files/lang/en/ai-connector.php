@@ -67,5 +67,12 @@ return [
         'switch_on' => 'Switch the connector on',
         'switched_off' => 'The connector is off.',
         'switched_on' => 'The connector is on.',
+        'cancel' => 'Cancel',
+        'confirm' => 'Confirm',
+        'blocked_users' => 'Blocked users',
+        'actions' => 'Actions',
+        'block_a_user' => 'Block a user',
+        'choose_user' => 'Choose a user',
+        'connector_address' => 'Connector address: :url',
     ],
 ];

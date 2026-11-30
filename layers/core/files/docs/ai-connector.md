@@ -19,7 +19,7 @@ The package never imports a class of this project and has no page, tool or audit
 |---|---|
 | `AI_CONNECTOR_ENABLED` | The deploy-time switch. `false` (default): discovery, OAuth and the MCP endpoint answer 404 |
 | `AI_CONNECTOR_PATH`, `AI_CONNECTOR_OAUTH_PATH` | The MCP URL (`APP_URL` + path) and the prefix of the authorize, token and register endpoints |
-| `AI_CONNECTOR_LOGIN_ROUTE` | Where a signed-out person goes at the authorize step: the login of the admin panel. Never `route('login')` |
+| `AI_CONNECTOR_LOGIN_ROUTE` | Where a signed-out person goes at the authorize step, a route name: `filament.admin.auth.login` in the Filament variants, `login` in `laravel-inertia` (the addon puts it in `.env.example`). There is no default in `config/ai-connector.php`: set it in the stack's environment too, or (unless `ai-connector.login_url` is set) a signed-out person at the authorize step gets `401 login_required` and cannot connect |
 | `AI_CONNECTOR_RATE_LIMIT` | Tool calls per minute per connection (per user: twice as many) |
 | `AI_CONNECTOR_LOG_CHANNEL` | The log channel of the structured line per tool call (default: the application's own) |
 | `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY` | The OAuth signing keys, a deploy secret (see below) |
@@ -78,7 +78,7 @@ Every call writes a row of `ai_connector_tool_calls` and a structured log line: 
 | One user | `php artisan ai-connector:block-user <email>` (`--lift` to allow again), or the row action of the page. Their calls are refused, they cannot approve a new connection, their tokens stay |
 | One assistant, for every user | `php artisan ai-connector:revoke <client-id>`, or the row action of the page. The client is refused from then on |
 | Everything | `php artisan ai-connector:revoke` (asks; `--force` does not). Clients stay known, people connect again |
-| Your own connection | The **Connected assistants** page (a Filament page, in the admin navigation while the connector is on) |
+| Your own connection | The **Connected assistants** page (a Filament page in the admin navigation, or in `laravel-inertia` a page of the application with an entry in the account menu; it shows while the connector is on) |
 
 The package schedules `passport:purge` and `ai-connector:prune-clients` (unused dynamically registered clients, 30 days) daily.
 

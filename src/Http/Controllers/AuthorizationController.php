@@ -133,7 +133,7 @@ final readonly class AuthorizationController
         } elseif (is_string($url) && $url !== '') {
             $target = $url;
         } else {
-            return $this->failure('login_required', 'Sign in to the application first; no login is configured for the AI connector (ai-connector.login_route).', 401);
+            return $this->failure('login_required', 'Sign in to the application first; no login is configured for the AI connector (set ai-connector.login_route, the environment variable AI_CONNECTOR_LOGIN_ROUTE).', 401);
         }
 
         return redirect()->guest($target);

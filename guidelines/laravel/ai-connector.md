@@ -26,7 +26,7 @@ These rules hold for every Laravel application that lets a client work with it t
 - Revocation is checked on every request. The guard `ai-connector` accepts only tokens bound to the MCP URL that belong to a client of the package; the project's own `auth:api` tokens are refused on the connector and the connector's tokens are refused there.
 - Redirect URIs are an allowlist (the two assistants, loopback for desktop clients). The list is never `*`. Registration is throttled, and registrations that never got a token are pruned.
 - The OAuth signing keys are a deploy secret in the project's vault, never committed and never shared between environments.
-- An unauthenticated request to the MCP endpoint answers 401 JSON with the `WWW-Authenticate` challenge whatever its `Accept` header says. A signed-out person at the authorize step goes to the configured login route; the connector never relies on `route('login')`.
+- An unauthenticated request to the MCP endpoint answers 401 JSON with the `WWW-Authenticate` challenge whatever its `Accept` header says. A signed-out person at the authorize step goes to the configured login route (`AI_CONNECTOR_LOGIN_ROUTE`, set per variant, no default); the connector never defaults to `route('login')`.
 
 ## What a tool may never do
 
@@ -76,10 +76,10 @@ These rules hold for every Laravel application that lets a client work with it t
 ## Laravel implementation
 
 - The package `esoul-cz/laravel-ai-connector` serves the protocol and token layer and imports nothing of the project. The project owns the consent page, audit, switches, rate limits, the base tool, the MCP server and the tools.
-- Layers: the base tool, the MCP server, the guard use and the Filament page are Infrastructure; commands and queries (revoke, switch, block, list) are CQRS handlers that use `App\Infrastructure\Models` and `Laravel\Passport` models only; the ports (`ToolCallAuditLog`, `ConnectorSwitch`) are Application contracts; effects, levels and denials are framework-free Domain types; the provider is in `App\Domain\Providers`. `LayerDependencyTest` keeps passing.
+- Layers: the base tool, the MCP server, the guard use and the connections page (a Filament page, or the controller of the Inertia page) are Infrastructure; commands and queries (revoke, switch, block, list) are CQRS handlers that use `App\Infrastructure\Models` and `Laravel\Passport` models only; the ports (`ToolCallAuditLog`, `ConnectorSwitch`) are Application contracts; effects, levels and denials are framework-free Domain types; the provider is in `App\Domain\Providers`. `LayerDependencyTest` keeps passing.
 - Every tool extends `ConnectorTool`, implements `effect()` and `execute()`, and calls Application commands and queries through `CommandBus` and `QueryBus` with the user. It reports the records it touched with `touched()` and asks the same policies as the admin with `authorizeFor()`. It does not override `handle()`, `annotations()` or `description()`.
 - The hooks are set once in the provider: `AiConnector::enabledUsing()` (the switch), `AiConnector::authorizeUsing()` (who may approve a connection). The MCP route is registered with `AiConnector::route()`, which puts the switch and the guard in front of everything else.
-- The consent screen is a Blade view of the project (`ai-connector.consent`) outside any admin panel, in the application's languages. The connections page is a Filament page in the Filament variants.
+- The consent screen is a Blade view of the project (`ai-connector.consent`) outside any admin panel, in the application's languages. The connections page is a Filament page in the Filament variants and an Inertia page in `laravel-inertia`.
 - Passport's own routes stay off unless the project serves its own Passport API, and then the connector uses another prefix.
 
 ## Tests
