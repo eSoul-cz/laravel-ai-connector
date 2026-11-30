@@ -13,6 +13,8 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * product's pending change.
  *
  * @implements CommandInterface<ProposalResult>
+ *
+ * `version` is what `get_product` returned (`ProductVersion`): the proposal is refused when the product changed since the assistant read it.
  */
 final readonly class ProposeProductCollectionsCommand implements CommandInterface
 {
@@ -21,6 +23,7 @@ final readonly class ProposeProductCollectionsCommand implements CommandInterfac
         public Authenticatable $author,
         public ?string $assistant,
         public int $productId,
+        public string $version,
         public array $collectionIds,
     ) {}
 }

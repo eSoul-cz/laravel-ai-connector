@@ -14,11 +14,15 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * an entry was based on (nothing is applied: discard it and ask for a new proposal), and for staff without the permission `catalog:manage-products`.
  *
  * @implements CommandInterface<AppliedChange>
+ *
+ * `revision` is the revision of the change the person was shown (`PendingChangeView::$revision`): a change that was modified since is refused
+ * (`PendingChangeModified`), so only what the person reviewed is applied.
  */
 final readonly class ApplyPendingChangeCommand implements CommandInterface
 {
     public function __construct(
         public Authenticatable $actor,
         public int $changeId,
+        public int $revision,
     ) {}
 }

@@ -38,7 +38,7 @@ final readonly class ListProductsQueryHandler implements QueryHandlerInterface
 
         if ($term !== '') {
             $products->where(static fn (Builder $inner): Builder => SearchTerm::inAttributeData($inner, $term)
-                ->orWhereHas('variants', static fn (Builder $variants): Builder => $variants->where('sku', 'like', "%{$term}%")));
+                ->orWhereHas('variants', static fn (Builder $variants): Builder => SearchTerm::like($variants, 'sku', $term)));
         }
 
         if ($query->status !== null && $query->status !== '') {

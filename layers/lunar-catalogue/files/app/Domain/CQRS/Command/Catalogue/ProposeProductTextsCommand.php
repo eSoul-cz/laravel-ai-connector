@@ -14,6 +14,8 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * permission `catalog:manage-products` applies or discards.
  *
  * @implements CommandInterface<ProposalResult>
+ *
+ * `version` is what `get_product` returned (`ProductVersion`): the proposal is refused when the product changed since the assistant read it.
  */
 final readonly class ProposeProductTextsCommand implements CommandInterface
 {
@@ -22,6 +24,7 @@ final readonly class ProposeProductTextsCommand implements CommandInterface
         public Authenticatable $author,
         public ?string $assistant,
         public int $productId,
+        public string $version,
         public ?string $language,
         public array $texts,
     ) {}

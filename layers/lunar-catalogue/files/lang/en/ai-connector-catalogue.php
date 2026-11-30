@@ -25,6 +25,7 @@ return [
         'discard_heading' => 'Discard this change?',
         'discard_description' => 'The product stays as it is and the change is never applied.',
         'discarded' => 'The change was discarded.',
+        'modified' => 'The change was modified after you opened it, so nothing was done. Review it again and decide.',
         'not_pending' => 'This change was already decided.',
         'forbidden' => 'You may not manage the catalogue.',
         'refused' => 'The change was not applied.',

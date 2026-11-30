@@ -17,6 +17,7 @@ use App\Domain\CQRS\Catalogue\ChangeAuthor;
 use App\Domain\CQRS\Catalogue\PendingChangeWriter;
 use App\Domain\CQRS\Catalogue\ProductFields;
 use App\Domain\CQRS\Catalogue\ProductLookup;
+use App\Domain\CQRS\Catalogue\ProductVersion;
 use Esoul\Cqrs\Attributes\HandlesCommand;
 use Esoul\Cqrs\Contracts\CommandHandlerInterface;
 use Esoul\Cqrs\Contracts\CommandInterface;
@@ -26,6 +27,9 @@ use LogicException;
 #[HandlesCommand(ProposeProductTextsCommand::class)]
 final readonly class ProposeProductTextsCommandHandler implements CommandHandlerInterface
 {
+    /** A deadlock between two first proposals for one product is retried: it can only be retried by the outermost transaction. */
+    private const int ATTEMPTS = 3;
+
     public function __construct(
         private ConnectionInterface $db,
         private ConnectorPrincipalPolicy $principals,
@@ -51,6 +55,7 @@ final readonly class ProposeProductTextsCommandHandler implements CommandHandler
 
         return $this->db->transaction(function () use ($command, $author): ProposalResult {
             $product = ProductLookup::product($command->productId);
+            ProductVersion::assertCurrent($product, $command->version);
             $type = ProductLookup::typeOf($product);
             $language = ProductLookup::language($command->language);
             $problems = [];
@@ -114,6 +119,6 @@ final readonly class ProposeProductTextsCommandHandler implements CommandHandler
             }
 
             return $this->writer->record($product->id, $entries, $author);
-        });
+        }, self::ATTEMPTS);
     }
 }

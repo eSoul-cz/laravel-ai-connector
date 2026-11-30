@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\CQRS\Command\Catalogue;
 
 use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
+use App\Domain\Catalogue\PendingChangeModified;
 use App\Domain\Catalogue\PendingChangeNotPending;
 use App\Domain\Catalogue\PendingChangeStatus;
 use App\Domain\CQRS\Catalogue\CatalogueAccess;
@@ -30,6 +31,7 @@ final readonly class DiscardPendingChangeCommandHandler implements CommandHandle
      *
      * @throws AuthorizationException
      * @throws PendingChangeNotPending
+     * @throws PendingChangeModified
      */
     public function handle(CommandInterface $command): int
     {
@@ -46,6 +48,10 @@ final readonly class DiscardPendingChangeCommandHandler implements CommandHandle
 
             if ( ! $change instanceof CataloguePendingChange || $change->status !== PendingChangeStatus::Pending) {
                 throw new PendingChangeNotPending($command->changeId);
+            }
+
+            if ($change->revision !== $command->revision) {
+                throw new PendingChangeModified($command->changeId);
             }
 
             $change->forceFill([

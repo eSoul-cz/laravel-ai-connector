@@ -74,6 +74,7 @@ final class PendingChangeViews
             $views[] = new PendingChangeView(
                 $change->id,
                 $change->product_id,
+                $change->revision,
                 $name === '' ? "#{$change->product_id}" : $name,
                 $change->status,
                 $items,

@@ -14,6 +14,7 @@ use App\Domain\CQRS\Catalogue\LunarModels;
 use App\Domain\CQRS\Catalogue\PendingChangeViews;
 use App\Domain\CQRS\Catalogue\ProductFields;
 use App\Domain\CQRS\Catalogue\ProductLookup;
+use App\Domain\CQRS\Catalogue\ProductVersion;
 use App\Infrastructure\Models\CataloguePendingChange;
 use DateTimeImmutable;
 use Esoul\Cqrs\Attributes\HandlesQuery;
@@ -72,6 +73,7 @@ final readonly class GetProductQueryHandler implements QueryHandlerInterface
         return new ProductDetail(
             $product->id,
             $product->status,
+            ProductVersion::of($product),
             $product->product_type_id,
             $type->name,
             $default ?? '',

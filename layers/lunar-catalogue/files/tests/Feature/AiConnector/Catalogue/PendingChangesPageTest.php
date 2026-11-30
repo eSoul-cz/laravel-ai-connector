@@ -98,6 +98,32 @@ final class PendingChangesPageTest extends CatalogueToolTestCase
         self::assertSame($decider->id, CataloguePendingChange::query()->sole()->decided_by_id);
     }
 
+    public function test_a_proposal_that_merges_in_after_the_modal_was_opened_is_not_applied_unseen(): void
+    {
+        $this->connect();
+        $product = $this->product();
+        $this->structured($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'name' => 'Nové kolo']));
+        $id = CataloguePendingChange::query()->sole()->id;
+
+        $decider = $this->catalogueStaff();
+        $page = Livewire::actingAs($decider, 'staff')->test(CataloguePendingChanges::class)->mountTableAction('apply', (string) $id);
+        $content = (string) $page->instance()->getMountedAction()?->getModalContent();
+        self::assertStringContainsString('Nové kolo', $content, 'the confirmation shows what is applied');
+
+        $this->structured($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'description' => 'Nový popis']));
+        // The call of the assistant is another request: the person is still signed in on the page.
+        $this->actingAs($decider, 'staff');
+        $page->callMountedTableAction()->assertNotified('The change was modified after you opened it, so nothing was done. Review it again and decide.');
+
+        self::assertSame('Kolo', $this->text($product, 'name', 'cs'));
+        self::assertSame(PendingChangeStatus::Pending, CataloguePendingChange::query()->sole()->status);
+
+        // Opened again, it shows both entries and can be applied.
+        $page->callTableAction('apply', (string) $id)->assertNotified('The change was applied.');
+        self::assertSame('Nové kolo', $this->text($product, 'name', 'cs'));
+        self::assertSame('<p>Nový popis</p>', $this->text($product, 'description', 'cs'));
+    }
+
     public function test_discarding_from_the_page_leaves_the_product_and_the_history_shows_it(): void
     {
         $this->connect();

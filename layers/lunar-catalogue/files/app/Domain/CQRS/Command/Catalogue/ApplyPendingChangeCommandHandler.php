@@ -9,6 +9,7 @@ use App\Application\Dto\Catalogue\AppliedChange;
 use App\Domain\Catalogue\ChangeEntry;
 use App\Domain\Catalogue\ChangeKind;
 use App\Domain\Catalogue\InvalidCatalogueChange;
+use App\Domain\Catalogue\PendingChangeModified;
 use App\Domain\Catalogue\PendingChangeNotPending;
 use App\Domain\Catalogue\PendingChangeStatus;
 use App\Domain\Catalogue\StaleProposal;
@@ -26,6 +27,7 @@ use Illuminate\Database\ConnectionInterface;
 use LogicException;
 use Lunar\Admin\Events\ProductCollectionsUpdated;
 use Lunar\Models\Product;
+use Throwable;
 
 #[HandlesCommand(ApplyPendingChangeCommand::class)]
 final readonly class ApplyPendingChangeCommandHandler implements CommandHandlerInterface
@@ -38,6 +40,7 @@ final readonly class ApplyPendingChangeCommandHandler implements CommandHandlerI
     /**
      * @throws AuthorizationException
      * @throws PendingChangeNotPending
+     * @throws PendingChangeModified
      * @throws StaleProposal
      * @throws InvalidCatalogueChange
      */
@@ -57,6 +60,10 @@ final readonly class ApplyPendingChangeCommandHandler implements CommandHandlerI
 
             if ( ! $change instanceof CataloguePendingChange || $change->status !== PendingChangeStatus::Pending) {
                 throw new PendingChangeNotPending($command->changeId);
+            }
+
+            if ($change->revision !== $command->revision) {
+                throw new PendingChangeModified($command->changeId);
             }
 
             $product = LunarModels::product()::query()->with('productType.mappedAttributes')->lockForUpdate()->find($change->product_id)
@@ -98,7 +105,12 @@ final readonly class ApplyPendingChangeCommandHandler implements CommandHandlerI
         });
 
         if ($touchedCollections) {
-            ProductCollectionsUpdated::dispatch(LunarModels::product()::query()->findOrFail($applied->productId));
+            // The change is applied: a listener that fails (a search index that is down) is reported and does not hide the decision.
+            try {
+                ProductCollectionsUpdated::dispatch(LunarModels::product()::query()->findOrFail($applied->productId));
+            } catch (Throwable $failure) {
+                report($failure);
+            }
         }
 
         return $applied;

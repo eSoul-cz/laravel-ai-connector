@@ -12,11 +12,14 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * more and for staff without the permission `catalog:manage-products`.
  *
  * @implements CommandInterface<int>
+ *
+ * `revision` is the revision of the change the person was shown: a change that was modified since is refused (`PendingChangeModified`).
  */
 final readonly class DiscardPendingChangeCommand implements CommandInterface
 {
     public function __construct(
         public Authenticatable $actor,
         public int $changeId,
+        public int $revision,
     ) {}
 }

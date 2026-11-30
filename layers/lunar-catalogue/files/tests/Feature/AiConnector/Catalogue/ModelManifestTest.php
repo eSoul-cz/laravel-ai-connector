@@ -59,7 +59,7 @@ final class ModelManifestTest extends CatalogueToolTestCase
         $this->structured($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'name' => 'Nové kolo']));
         self::assertSame([], ReplacedProduct::$events, 'a proposal writes nothing to the product');
 
-        CommandBus::dispatch(new ApplyPendingChangeCommand($this->staff(), CataloguePendingChange::query()->sole()->id));
+        CommandBus::dispatch(new ApplyPendingChangeCommand($this->staff(), CataloguePendingChange::query()->sole()->id, $this->revision(CataloguePendingChange::query()->sole()->id)));
 
         self::assertContains('saved:' . $product->id, ReplacedProduct::$events, 'the product is saved as the replacement class');
         self::assertSame('Nové kolo', $this->text($product, 'name', 'cs'));

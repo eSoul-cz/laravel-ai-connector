@@ -6,12 +6,15 @@ namespace Tests\Feature\AiConnector\Catalogue;
 
 use App\Domain\AiConnector\ConnectorLevel;
 use App\Infrastructure\Models\CataloguePendingChange;
+use Illuminate\Support\Facades\Event;
+use Lunar\Admin\Events\ProductCollectionsUpdated;
 use Lunar\Models\Channel;
 use Lunar\Models\Currency;
 use Lunar\Models\CustomerGroup;
 use Lunar\Models\Product;
 use Lunar\Models\ProductVariant;
 use Lunar\Models\TaxClass;
+use RuntimeException;
 
 /** A new product is a draft nobody in the shop sees, of the product type and the tax class the assistant names. */
 final class DraftToolTest extends CatalogueToolTestCase
@@ -54,6 +57,18 @@ final class DraftToolTest extends CatalogueToolTestCase
         self::assertSame('', $variants->sole()->sku, 'the panel requires a SKU and a person sets it; it is no guess');
         self::assertSame(0, $variants->sole()->stock);
         self::assertSame(0, $variants->sole()->prices()->count());
+    }
+
+    public function test_a_listener_that_fails_after_the_draft_is_created_does_not_turn_it_into_a_failure(): void
+    {
+        $this->connect();
+        Event::listen(ProductCollectionsUpdated::class, static function (): never {
+            throw new RuntimeException('The search index is down.');
+        });
+
+        $content = $this->structured($this->callConnectorTool('create_product_draft', ['name' => 'Kolo', 'product_type_id' => $this->productType->id, 'tax_class_id' => $this->taxClass->id, 'collection_ids' => [$this->shopCollection()->id]]));
+
+        self::assertSame('draft', Product::query()->findOrFail($content['product_id'])->status);
     }
 
     public function test_the_panel_opens_a_draft_that_has_no_sku_and_no_price(): void

@@ -25,6 +25,7 @@ return [
         'discard_heading' => 'Zamítnout tuto změnu?',
         'discard_description' => 'Produkt zůstane, jaký je, a změna se nikdy neuplatní.',
         'discarded' => 'Změna byla zamítnuta.',
+        'modified' => 'Změna byla po otevření upravena, proto se nic nestalo. Zkontrolujte ji znovu a rozhodněte.',
         'not_pending' => 'O této změně už bylo rozhodnuto.',
         'forbidden' => 'Nemáte oprávnění spravovat katalog.',
         'refused' => 'Změna nebyla uplatněna.',

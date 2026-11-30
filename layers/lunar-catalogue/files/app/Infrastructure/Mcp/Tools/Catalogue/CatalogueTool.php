@@ -8,6 +8,7 @@ use App\Application\Dto\Catalogue\PendingChangeItem;
 use App\Application\Dto\Catalogue\PendingChangeView;
 use App\Domain\Catalogue\ChangeKind;
 use App\Domain\Catalogue\InvalidCatalogueChange;
+use App\Domain\Catalogue\PendingChangeStatus;
 use App\Infrastructure\Mcp\Tools\ConnectorTool;
 use DateTimeInterface;
 use ESoul\LaravelAiConnector\AiConnector;
@@ -82,7 +83,7 @@ abstract class CatalogueTool extends ConnectorTool
             'proposed_at' => $this->isoDate($view->createdAt),
             'decided_by' => $view->decidedByName,
             'decided_at' => $this->isoDate($view->decidedAt),
-            'can_be_applied' => ! $view->isStale(),
+            'can_be_applied' => $view->status === PendingChangeStatus::Pending && ! $view->isStale(),
             'entries' => array_map(fn (PendingChangeItem $item): array => $this->entry($item), $view->items),
             'note' => 'A person with the permission to manage products applies or discards it in the admin panel; the shop is unchanged until then.',
         ];

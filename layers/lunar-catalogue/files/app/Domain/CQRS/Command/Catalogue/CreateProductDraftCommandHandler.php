@@ -20,6 +20,7 @@ use Illuminate\Database\ConnectionInterface;
 use LogicException;
 use Lunar\Admin\Events\ProductCollectionsUpdated;
 use Lunar\Models\ProductVariant;
+use Throwable;
 
 #[HandlesCommand(CreateProductDraftCommand::class)]
 final readonly class CreateProductDraftCommandHandler implements CommandHandlerInterface
@@ -139,7 +140,13 @@ final readonly class CreateProductDraftCommandHandler implements CommandHandlerI
         });
 
         if ($command->collectionIds !== []) {
-            ProductCollectionsUpdated::dispatch(ProductLookup::product($created->productId));
+            // The draft exists: a listener that fails (a search index that is down) is reported and does not turn the creation into a failure
+            // that the assistant would repeat.
+            try {
+                ProductCollectionsUpdated::dispatch(ProductLookup::product($created->productId));
+            } catch (Throwable $failure) {
+                report($failure);
+            }
         }
 
         return $created;

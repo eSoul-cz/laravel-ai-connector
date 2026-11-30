@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('get_product')]
 #[Title('Get a product')]
-#[Description('Returns one product: status (draft or published), product type, the texts it has in every language (name, description and the SEO texts of the fields the product type has; `texts.<field>.<language code>`), its collections, its variants (id and SKU only: prices and stock are not available here) and the pending change that waits for a person, if there is one. Texts under `*` do not depend on the language and cannot be proposed here.')]
+#[Description('Returns one product: status (draft or published), product type, the texts it has in every language (name, description and the SEO texts of the fields the product type has; `texts.<field>.<language code>`), its collections, its variants (id and SKU only: prices and stock are not available here) and the pending change that waits for a person, if there is one. `version` is what propose_product_texts and propose_product_collections need: send it back, and a proposal is refused if the product changed after you read it. Texts under `*` do not depend on the language and cannot be proposed here.')]
 final class GetProductTool extends CatalogueTool
 {
     public function schema(JsonSchema $schema): array
@@ -54,6 +54,7 @@ final class GetProductTool extends CatalogueTool
         return Response::structured([
             'id' => $product->id,
             'status' => $product->status,
+            'version' => $product->version,
             'product_type' => ['id' => $product->productTypeId, 'name' => $product->productTypeName],
             'default_language' => $product->defaultLanguage,
             'fields' => $product->fields,

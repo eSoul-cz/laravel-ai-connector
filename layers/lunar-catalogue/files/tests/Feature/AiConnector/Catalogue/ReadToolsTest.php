@@ -45,7 +45,9 @@ final class ReadToolsTest extends CatalogueToolTestCase
         self::assertSame(['Čtyřkolka'], array_column($this->structured($this->callConnectorTool('list_products', ['search' => 'Čtyř']))['products'], 'name'));
         self::assertSame(['Čtyřkolka'], array_column($this->structured($this->callConnectorTool('list_products', ['search' => 'QUAD-9']))['products'], 'name'));
         self::assertSame(['Kolo'], array_column($this->structured($this->callConnectorTool('list_products', ['status' => 'draft']))['products'], 'name'));
-        self::assertSame(3, $this->structured($this->callConnectorTool('list_products', ['search' => '%']))['total'], 'a wildcard is dropped, so the search is no search');
+        self::assertSame(0, $this->structured($this->callConnectorTool('list_products', ['search' => '%']))['total'], 'a wildcard is literal text');
+        self::assertSame(0, $this->structured($this->callConnectorTool('list_products', ['search' => 'QUAD_9']))['total'], 'an underscore is literal text, not any character');
+        self::assertSame(0, $this->structured($this->callConnectorTool('list_products', ['search' => 'Čt!']))['total'], 'the escape character is literal text');
 
         $first = $this->structured($this->callConnectorTool('list_products', ['limit' => 2]));
         $second = $this->structured($this->callConnectorTool('list_products', ['limit' => 2, 'offset' => 2]));
@@ -55,6 +57,16 @@ final class ReadToolsTest extends CatalogueToolTestCase
         self::assertCount(1, $second['products']);
         self::assertFalse($second['has_more']);
         self::assertSame(3, $first['total']);
+    }
+
+    public function test_a_sku_with_an_underscore_and_a_text_with_a_percent_sign_are_found_as_written(): void
+    {
+        $this->connect(ConnectorLevel::Read);
+        $this->product(['cs' => 'Sleva 50% na kolo'], [], 'published', 'ABC_123');
+        $this->product(['cs' => 'Kolo'], [], 'published', 'ABCX123');
+
+        self::assertSame(['Sleva 50% na kolo'], array_column($this->structured($this->callConnectorTool('list_products', ['search' => 'ABC_123']))['products'], 'name'));
+        self::assertSame(['Sleva 50% na kolo'], array_column($this->structured($this->callConnectorTool('list_products', ['search' => '50%']))['products'], 'name'));
     }
 
     public function test_the_page_size_has_a_ceiling_and_unknown_arguments_are_refused(): void
@@ -86,6 +98,7 @@ final class ReadToolsTest extends CatalogueToolTestCase
         $content = $this->structured($this->callConnectorTool('get_product', ['product_id' => $product->id]));
 
         self::assertSame('published', $content['status']);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $content['version']);
         self::assertSame(['id' => $this->productType->id, 'name' => 'Stock'], $content['product_type']);
         self::assertSame('cs', $content['default_language']);
         self::assertSame(['name', 'description'], $content['fields']);
@@ -94,7 +107,7 @@ final class ReadToolsTest extends CatalogueToolTestCase
         self::assertSame([['id' => $product->collections()->firstOrFail()->id, 'name' => 'Kola']], $content['collections']);
         self::assertSame([['id' => $product->variants()->firstOrFail()->id, 'sku' => 'BIKE-1']], $content['variants']);
         self::assertNull($content['pending_change']);
-        self::assertDoesNotMatchRegularExpression('/\\?"(price|prices|stock|backorder)\\?"\s*:/i', (string) json_encode($content));
+        self::assertDoesNotMatchRegularExpression('/\\\\?"(price|prices|stock|backorder)\\\\?"\s*:/i', (string) json_encode($content));
     }
 
     public function test_get_product_offers_the_seo_fields_only_where_the_project_has_attributes_for_them(): void
@@ -185,7 +198,9 @@ final class ReadToolsTest extends CatalogueToolTestCase
         self::assertSame(1, $waiting['total']);
         self::assertSame($first->id, $waiting['pending_changes'][0]['product_id']);
         self::assertSame('Kolo', $waiting['pending_changes'][0]['product']);
+        self::assertTrue($waiting['pending_changes'][0]['can_be_applied']);
         self::assertSame($second->id, $discarded['pending_changes'][0]['product_id']);
+        self::assertFalse($discarded['pending_changes'][0]['can_be_applied'], 'a decided change cannot be applied');
         self::assertSame(ChangeKind::Collections->value, $discarded['pending_changes'][0]['entries'][0]['key']);
     }
 }

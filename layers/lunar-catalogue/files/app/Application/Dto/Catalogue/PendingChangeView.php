@@ -14,6 +14,7 @@ final readonly class PendingChangeView
     public function __construct(
         public int $id,
         public int $productId,
+        public int $revision,
         public string $productName,
         public PendingChangeStatus $status,
         public array $items,

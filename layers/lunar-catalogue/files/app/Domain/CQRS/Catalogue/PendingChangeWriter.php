@@ -56,13 +56,13 @@ final readonly class PendingChangeWriter
 
         if ($stored === []) {
             // Everything proposed is what the shop holds: an open change that was only this is withdrawn.
-            $change?->forceFill(['status' => PendingChangeStatus::Discarded, 'open_product_id' => null, 'changes' => [], 'decided_at' => now()])->save();
+            $change?->forceFill(['status' => PendingChangeStatus::Discarded, 'open_product_id' => null, 'changes' => [], 'revision' => $change->revision + 1, 'decided_at' => now()])->save();
 
             return new ProposalResult($productId, null, [], $unchanged);
         }
 
         if ($change instanceof CataloguePendingChange) {
-            $change->forceFill(['changes' => $stored])->save();
+            $change->forceFill(['changes' => $stored, 'revision' => $change->revision + 1])->save();
         } else {
             $change = new CataloguePendingChange();
             $change->forceFill([
@@ -70,6 +70,7 @@ final readonly class PendingChangeWriter
                 'open_product_id' => $productId,
                 'status' => PendingChangeStatus::Pending,
                 'changes' => $stored,
+                'revision' => 1,
                 'author_provider' => $author->provider,
                 'author_id' => $author->id,
                 'author_name' => $author->name,

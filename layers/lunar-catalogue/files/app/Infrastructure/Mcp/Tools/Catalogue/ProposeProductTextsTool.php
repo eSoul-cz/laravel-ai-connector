@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('propose_product_texts')]
 #[Title('Propose the texts of a product')]
-#[Description('Proposes new texts for an existing product in one language: the name, the description and the SEO title and description, any of them (the input lists the ones this shop offers). The change is stored in the pending change of the product, together with earlier proposals for other fields or languages; the shop is unchanged until a person applies it in the admin panel. A later proposal for the same field and language replaces the earlier one. Send only what changes; other languages stay as they are. Prices, stock, images and the status are not accepted. Every problem is reported, with nothing saved.')]
+#[Description('Proposes new texts for an existing product in one language: the name, the description and the SEO title and description, any of them (the input lists the ones this shop offers). The change is stored in the pending change of the product, together with earlier proposals for other fields or languages; the shop is unchanged until a person applies it in the admin panel. A later proposal for the same field and language replaces the earlier one. Send the `version` that get_product returned for the product (a proposal for a product that changed since you read it is refused). Send only what changes; other languages stay as they are. Prices, stock, images and the status are not accepted. Every problem is reported, with nothing saved.')]
 final class ProposeProductTextsTool extends CatalogueTool
 {
     public function schema(JsonSchema $schema): array
@@ -34,6 +34,7 @@ final class ProposeProductTextsTool extends CatalogueTool
         ];
         $input = [
             'product_id' => $schema->integer()->description('Id of the product, from list_products.')->required(),
+            'version' => $schema->string()->description('The `version` that get_product returned. The proposal is refused when the product changed after you read it: read it again and propose again.')->required(),
             'language' => $schema->string()->description('Code of the language of the texts, from list_languages (default: the default language of the shop).'),
         ];
 
@@ -53,12 +54,13 @@ final class ProposeProductTextsTool extends CatalogueTool
     {
         $fields = array_map(static fn (ProductField $field): string => $field->value, ProductFields::offered());
 
-        if (($refused = $this->refuseUnknownArguments($request, ['product_id', 'language', ...$fields])) instanceof Response) {
+        if (($refused = $this->refuseUnknownArguments($request, ['product_id', 'version', 'language', ...$fields])) instanceof Response) {
             return $refused;
         }
 
         $request->validate([
             'product_id' => ['required', 'integer', 'min:1'],
+            'version' => ['required', 'string', 'max:64'],
             'language' => ['nullable', 'string', 'max:20'],
             ...array_fill_keys($fields, ['sometimes', 'string']),
         ]);
@@ -77,7 +79,7 @@ final class ProposeProductTextsTool extends CatalogueTool
         $language = $request->get('language');
 
         try {
-            $result = CommandBus::dispatch(new ProposeProductTextsCommand($user, $this->assistantName($user), $request->integer('product_id'), is_string($language) ? $language : null, $texts));
+            $result = CommandBus::dispatch(new ProposeProductTextsCommand($user, $this->assistantName($user), $request->integer('product_id'), $request->string('version')->toString(), is_string($language) ? $language : null, $texts));
         } catch (InvalidCatalogueChange $invalid) {
             return $this->refusedProposal($invalid);
         }
@@ -94,7 +96,7 @@ final class ProposeProductTextsTool extends CatalogueTool
             'proposed' => $result->proposed,
             'unchanged' => $result->unchanged,
             'note' => $result->proposed === []
-                ? 'No change: the shop already has these texts, so nothing was recorded (an earlier proposal for the same field and language that this makes pointless was withdrawn).'
+                ? 'No change: the shop already has these texts, so nothing was recorded.'
                 : 'Proposed. The shop is unchanged: a person applies the change in the admin panel.',
         ]);
     }

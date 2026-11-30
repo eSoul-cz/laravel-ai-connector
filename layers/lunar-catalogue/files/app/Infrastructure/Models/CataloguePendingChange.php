@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $open_product_id
  * @property PendingChangeStatus $status
  * @property array<string, array<string, mixed>> $changes
+ * @property int $revision
  * @property string $author_provider
  * @property int $author_id
  * @property string $author_name
@@ -30,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['product_id', 'open_product_id', 'status', 'changes', 'author_provider', 'author_id', 'author_name', 'assistant', 'decided_by_provider', 'decided_by_id', 'decided_by_name', 'decided_at'])]
+#[Fillable(['product_id', 'open_product_id', 'status', 'changes', 'revision', 'author_provider', 'author_id', 'author_name', 'assistant', 'decided_by_provider', 'decided_by_id', 'decided_by_name', 'decided_at'])]
 class CataloguePendingChange extends Model
 {
     protected $table = 'ai_connector_catalogue_changes';

@@ -22,6 +22,9 @@ return new class extends Migration
             $table->string('status', 16);
             // Per field and language (`name:cs`) and for the collections: the value the assistant saw (`from`) and the proposed one (`to`).
             $table->json('changes');
+            // Counts the writes of `changes`: a person decides on the revision they were shown, so a proposal that merged in meanwhile is not
+            // applied or discarded unseen.
+            $table->unsignedInteger('revision')->default(1);
             $table->string('author_provider', 64);
             $table->unsignedBigInteger('author_id');
             $table->string('author_name');

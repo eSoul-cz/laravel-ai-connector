@@ -8,6 +8,8 @@ use App\Domain\AiConnector\ConnectorLevel;
 use App\Domain\Catalogue\PendingChangeStatus;
 use App\Infrastructure\Models\CataloguePendingChange;
 use App\Infrastructure\Models\ConnectorToolCall;
+use Lunar\FieldTypes\Text;
+use Lunar\FieldTypes\TranslatedText;
 use Lunar\Models\Attribute;
 use Lunar\Models\Product;
 
@@ -46,6 +48,43 @@ final class ProposeToolsTest extends CatalogueToolTestCase
         self::assertSame('Silniční kolo', $change->changes['description:cs']['from']);
         self::assertSame('<p>První odstavec.</p><p>Druhý odstavec.</p>', $change->changes['description:cs']['to'], 'a rich text attribute gets paragraphs');
         $this->assertDatabaseHas('ai_connector_tool_calls', ['tool' => 'propose_product_texts', 'effect' => 'propose', 'status' => 'succeeded']);
+    }
+
+    public function test_a_proposal_needs_the_version_that_get_product_returned_and_is_refused_for_a_product_that_changed_after_it_was_read(): void
+    {
+        $this->connect();
+        $product = $this->product();
+        $read = $this->structured($this->callConnectorTool('get_product', ['product_id' => $product->id]))['version'];
+
+        self::assertStringContainsString('version', $this->refusal($this->callConnectorToolWithoutVersion('propose_product_texts', ['product_id' => $product->id, 'name' => 'Nové kolo'])));
+        self::assertStringContainsString('changed after you read it', $this->refusal($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'version' => 'nonsense', 'name' => 'Nové kolo'])));
+
+        // A person edits the description after the assistant read the product: a proposal for the name is refused too, with nothing saved.
+        $edited = Product::query()->findOrFail($product->id);
+        $edited->attribute_data = $edited->attribute_data?->put('description', new TranslatedText(collect(['cs' => new Text('Upravený popis')])));
+        $edited->save();
+
+        self::assertStringContainsString('read it again', $this->refusal($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'version' => $read, 'name' => 'Nové kolo'])));
+        self::assertStringContainsString('read it again', $this->refusal($this->callConnectorTool('propose_product_collections', ['product_id' => $product->id, 'version' => $read, 'collection_ids' => []])));
+        self::assertSame(0, CataloguePendingChange::query()->count());
+
+        // Reading it again gives the new version, and the proposal records what was read.
+        $this->structured($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'name' => 'Nové kolo']));
+        self::assertSame('Kolo', CataloguePendingChange::query()->sole()->changes['name:cs']['from']);
+    }
+
+    public function test_the_version_changes_with_the_collections_and_not_with_a_proposal(): void
+    {
+        $this->connect();
+        $product = $this->product();
+        $version = fn (): string => $this->structured($this->callConnectorTool('get_product', ['product_id' => $product->id]))['version'];
+        $first = $version();
+
+        $this->structured($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id, 'name' => 'Nové kolo']));
+        self::assertSame($first, $version(), 'a pending change is not the product');
+
+        $product->collections()->attach($this->shopCollection()->id);
+        self::assertNotSame($first, $version());
     }
 
     public function test_the_language_defaults_to_the_shops_default_and_any_language_of_the_shop_is_accepted(): void
@@ -134,7 +173,7 @@ final class ProposeToolsTest extends CatalogueToolTestCase
 
         self::assertStringContainsString('name cannot be empty', $message);
         self::assertStringContainsString('description is longer than 20000', $message);
-        self::assertStringContainsString('no product', $this->refusal($this->callConnectorTool('propose_product_texts', ['product_id' => 999, 'name' => 'X'])));
+        self::assertStringContainsString('no product', $this->refusal($this->callConnectorTool('propose_product_texts', ['product_id' => 999, 'version' => 'abc', 'name' => 'X'])));
         self::assertStringContainsString('no collection with the id 999', $this->refusal($this->callConnectorTool('propose_product_collections', ['product_id' => $product->id, 'collection_ids' => [999]])));
         self::assertStringContainsString('Nothing to propose', $this->refusal($this->callConnectorTool('propose_product_texts', ['product_id' => $product->id])));
         self::assertSame(0, CataloguePendingChange::query()->count());
@@ -179,7 +218,7 @@ final class ProposeToolsTest extends CatalogueToolTestCase
 
         $tools = collect($this->connectorRequest('tools/list')->assertOk()->json('result.tools'))->keyBy('name');
 
-        self::assertSame(['product_id', 'language', 'name'], array_keys($tools['propose_product_texts']['inputSchema']['properties']));
+        self::assertSame(['product_id', 'version', 'language', 'name'], array_keys($tools['propose_product_texts']['inputSchema']['properties']));
         self::assertNotContains('description', array_keys($tools['create_product_draft']['inputSchema']['properties']));
     }
 

@@ -72,8 +72,10 @@ final class TextCleaner
             return $name === 'br' ? '' : "</{$name}>";
         }
 
-        if ($name === 'a' && preg_match('/\bhref\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $attributes, $href) === 1) {
-            $url = html_entity_decode(trim($href[2] ?? $href[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $href = $name === 'a' ? self::attribute($attributes, 'href') : null;
+
+        if ($href !== null) {
+            $url = html_entity_decode(trim($href), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
             if (preg_match('#^(https?://|mailto:|tel:|/(?!/)|\#)#i', $url) === 1) {
                 return '<a href="' . htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
@@ -81,5 +83,19 @@ final class TextCleaner
         }
 
         return "<{$name}>";
+    }
+
+    /** The value of the attribute of that name (a quoted one) among the attributes of a tag; `data-href` is another attribute. */
+    private static function attribute(string $attributes, string $wanted): ?string
+    {
+        preg_match_all('/([^\s"\'<>\/=]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/', $attributes, $found, PREG_SET_ORDER);
+
+        foreach ($found as $attribute) {
+            if (strtolower($attribute[1]) === $wanted) {
+                return $attribute[3] ?? $attribute[2] ?? '';
+            }
+        }
+
+        return null;
     }
 }

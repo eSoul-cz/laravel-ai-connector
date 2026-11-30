@@ -22,6 +22,9 @@ final class TextCleanerTest extends TestCase
             'a relative link and a mail link stay' => ['<a href="/kolo">x</a><a href=\'mailto:a@b.cz\'>y</a>', '<a href="/kolo">x</a><a href="mailto:a@b.cz">y</a>'],
             'a protocol relative link goes' => ['<a href="//evil.example/x">x</a>', '<a>x</a>'],
             'an entity encoded javascript link goes' => ['<a href="&#106;avascript:alert(1)">x</a>', '<a>x</a>'],
+            'another attribute that ends in href is not the href' => ['<a data-href="/jiny" href="/spravny">x</a>', '<a href="/spravny">x</a>'],
+            'an href inside the value of another attribute is not the href' => ['<a title="x href=\'/jiny\'" href="/spravny">x</a>', '<a href="/spravny">x</a>'],
+            'only a data-href gives no link' => ['<a data-href="/jiny">x</a>', '<a>x</a>'],
             'a list stays' => ['<ul><li>A</li><li>B</li></ul>', '<ul><li>A</li><li>B</li></ul>'],
         ];
     }

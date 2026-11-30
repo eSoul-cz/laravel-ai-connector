@@ -31,8 +31,8 @@ final class AccessTest extends CatalogueToolTestCase
             'list_product_types' => ['list_product_types', []],
             'list_languages' => ['list_languages', []],
             'list_pending_changes' => ['list_pending_changes', []],
-            'propose_product_texts' => ['propose_product_texts', ['product_id' => 1, 'name' => 'X']],
-            'propose_product_collections' => ['propose_product_collections', ['product_id' => 1, 'collection_ids' => []]],
+            'propose_product_texts' => ['propose_product_texts', ['product_id' => 1, 'version' => 'abc', 'name' => 'X']],
+            'propose_product_collections' => ['propose_product_collections', ['product_id' => 1, 'version' => 'abc', 'collection_ids' => []]],
             'create_product_draft' => ['create_product_draft', ['name' => 'X', 'product_type_id' => 1, 'tax_class_id' => 1]],
         ];
     }
@@ -162,7 +162,7 @@ final class AccessTest extends CatalogueToolTestCase
         foreach (self::READ as $tool) {
             $body = (string) $this->callConnectorTool($tool, $tool === 'get_product' ? ['product_id' => $product->id] : [])->assertOk()->getContent();
 
-            self::assertDoesNotMatchRegularExpression('/\\?"(price|prices|stock|backorder|order|orders|customer|customers|email)\\?"\s*:/i', $body, $tool);
+            self::assertDoesNotMatchRegularExpression('/\\\\?"(price|prices|stock|backorder|order|orders|customer|customers|email)\\\\?"\s*:/i', $body, $tool);
         }
     }
 

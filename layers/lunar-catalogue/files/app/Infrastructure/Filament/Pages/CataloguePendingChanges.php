@@ -8,6 +8,7 @@ use App\Application\Dto\Catalogue\PendingChangeItem;
 use App\Application\Dto\Catalogue\PendingChangeView;
 use App\Domain\Catalogue\ChangeKind;
 use App\Domain\Catalogue\InvalidCatalogueChange;
+use App\Domain\Catalogue\PendingChangeModified;
 use App\Domain\Catalogue\PendingChangeNotPending;
 use App\Domain\Catalogue\PendingChangeStatus;
 use App\Domain\Catalogue\StaleProposal;
@@ -20,6 +21,7 @@ use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -131,10 +133,15 @@ final class CataloguePendingChanges extends Page implements HasTable
                     ->requiresConfirmation()
                     ->modalHeading(__('ai-connector-catalogue.page.apply_heading'))
                     ->modalDescription(__('ai-connector-catalogue.page.apply_description'))
+                    // The revision shown when the modal opens is what is decided on, and the modal shows what is applied: a proposal that merges in
+                    // after that is not applied unseen.
+                    ->fillForm(fn (array $record): array => ['revision' => $record['revision'] ?? null])
+                    ->schema([Hidden::make('revision')])
+                    ->modalContent(fn (array $record) => view('ai-connector.catalogue-changes', ['record' => $record]))
                     ->visible(fn (array $record): bool => self::text($record, 'status') === PendingChangeStatus::Pending->value)
                     ->disabled(fn (array $record): bool => ($record['stale'] ?? false) === true)
                     ->tooltip(fn (array $record): ?string => ($record['stale'] ?? false) === true ? self::trans('ai-connector-catalogue.page.apply_blocked') : null)
-                    ->action(fn (array $record) => $this->decide($record, true)),
+                    ->action(fn (array $record, array $data) => $this->decide($record, $data, true)),
                 Action::make('discard')
                     ->label(__('ai-connector-catalogue.page.discard'))
                     ->icon(Heroicon::OutlinedXCircle)
@@ -142,8 +149,11 @@ final class CataloguePendingChanges extends Page implements HasTable
                     ->requiresConfirmation()
                     ->modalHeading(__('ai-connector-catalogue.page.discard_heading'))
                     ->modalDescription(__('ai-connector-catalogue.page.discard_description'))
+                    ->fillForm(fn (array $record): array => ['revision' => $record['revision'] ?? null])
+                    ->schema([Hidden::make('revision')])
+                    ->modalContent(fn (array $record) => view('ai-connector.catalogue-changes', ['record' => $record]))
                     ->visible(fn (array $record): bool => self::text($record, 'status') === PendingChangeStatus::Pending->value)
-                    ->action(fn (array $record) => $this->decide($record, false)),
+                    ->action(fn (array $record, array $data) => $this->decide($record, $data, false)),
             ])
             ->defaultPaginationPageOption(25)
             ->paginated([10, 25, 50])
@@ -174,23 +184,34 @@ final class CataloguePendingChanges extends Page implements HasTable
         return is_scalar($value) ? (string) $value : null;
     }
 
-    /** @param  array<mixed>  $record */
-    private function decide(array $record, bool $apply): void
+    /**
+     * @param  array<mixed>  $record
+     * @param  array<mixed>  $data  the form of the modal: the revision of the change that was shown
+     */
+    private function decide(array $record, array $data, bool $apply): void
     {
         $id = $record['id'] ?? null;
+        $revision = $data['revision'] ?? null;
 
-        if ( ! is_int($id)) {
+        if ( ! is_int($id) || ! is_numeric($revision)) {
             return;
         }
 
+        $revision = (int) $revision;
+
         try {
             if ($apply) {
-                CommandBus::dispatch(new ApplyPendingChangeCommand($this->user(), $id));
+                CommandBus::dispatch(new ApplyPendingChangeCommand($this->user(), $id, $revision));
             } else {
-                CommandBus::dispatch(new DiscardPendingChangeCommand($this->user(), $id));
+                CommandBus::dispatch(new DiscardPendingChangeCommand($this->user(), $id, $revision));
             }
         } catch (PendingChangeNotPending) {
             Notification::make()->warning()->title(__('ai-connector-catalogue.page.not_pending'))->send();
+            $this->flushCachedTableRecords();
+
+            return;
+        } catch (PendingChangeModified) {
+            Notification::make()->warning()->title(__('ai-connector-catalogue.page.modified'))->send();
             $this->flushCachedTableRecords();
 
             return;
@@ -246,6 +267,7 @@ final class CataloguePendingChanges extends Page implements HasTable
 
         return [
             'id' => $change->id,
+            'revision' => $change->revision,
             'productId' => $change->productId,
             'product' => $change->productName,
             'status' => $change->status->value,
