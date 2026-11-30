@@ -25,11 +25,23 @@ final class ConsentTest extends TestCase
         $this->prepareConnector();
     }
 
-    public function test_a_guest_is_sent_to_the_login_of_the_admin_panel_never_to_a_login_route_that_does_not_exist(): void
+    public function test_a_guest_is_sent_to_the_configured_login_route(): void
     {
-        self::assertFalse(Route::has('login'));
+        Route::get('/ai-connector-test-login', static fn (): string => 'login')->name('ai-connector-test.login');
+        Route::getRoutes()->refreshNameLookups();
+        config()->set('ai-connector.login_route', 'ai-connector-test.login');
 
-        $this->get($this->authorizeUrl($this->registerClient()))->assertRedirect(route('filament.admin.auth.login'));
+        $this->get($this->authorizeUrl($this->registerClient()))->assertRedirect(route('ai-connector-test.login'));
+    }
+
+    public function test_without_a_login_route_the_authorize_step_fails_closed_and_says_what_is_missing(): void
+    {
+        config()->set('ai-connector.login_route', null);
+        config()->set('ai-connector.login_url', null);
+
+        $this->get($this->authorizeUrl($this->registerClient()))
+            ->assertUnauthorized()
+            ->assertJsonPath('error', 'login_required');
     }
 
     public function test_the_consent_screen_names_the_assistant_the_person_and_where_they_return_to(): void
