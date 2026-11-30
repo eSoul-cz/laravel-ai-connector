@@ -45,9 +45,8 @@ final class RefreshTokenRepository extends PassportRefreshTokenRepository
             return true;
         }
 
-        // The new access token would be issued for the guard's provider as it is now: a grant of another provider ends here.
-        $issuedFor = $accessToken->user_provider ?? null;
-
-        return is_string($issuedFor) && $issuedFor !== '' && $issuedFor !== AiConnector::userProvider();
+        // The new access token would be issued for the guard's provider as it is now: a grant of another provider, or of none (null),
+        // ends here.
+        return ($accessToken->user_provider ?? null) !== AiConnector::userProvider();
     }
 }
