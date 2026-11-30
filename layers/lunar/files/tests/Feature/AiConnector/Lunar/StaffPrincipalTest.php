@@ -7,10 +7,13 @@ namespace Tests\Feature\AiConnector\Lunar;
 use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Domain\AiConnector\ConnectorLevel;
 use App\Domain\AiConnector\ConnectorPrincipal;
+use App\Domain\CQRS\Command\AiConnector\BlockConnectorUserCommand;
 use App\Infrastructure\AiConnector\StaffPrincipalPolicy;
 use App\Infrastructure\Models\ConnectorToolCall;
+use App\Infrastructure\Models\ConnectorUserBlock;
 use App\Infrastructure\Models\Staff;
 use ESoul\LaravelAiConnector\AiConnector;
+use Esoul\LaravelCqrs\Facades\CommandBus;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -71,6 +74,7 @@ final class StaffPrincipalTest extends TestCase
 
     public function test_only_administrators_of_the_staff_may_connect_and_administer(): void
     {
+        $this->prepareConnector();
         $policy = app(ConnectorPrincipalPolicy::class);
         $admin = $this->staff();
         $member = $this->staff(admin: false, firstName: 'Petr', lastName: 'Novák');
@@ -125,6 +129,21 @@ final class StaffPrincipalTest extends TestCase
 
         self::assertTrue($this->connectorCallFailed($this->callConnectorTool('whoami')->assertOk()));
         self::assertFalse(AiConnector::mayConnect($admin->refresh()));
+    }
+
+    public function test_a_block_is_of_the_staff_member_not_of_the_customer_with_the_same_id(): void
+    {
+        $admin = $this->staff();
+        $other = $this->staff(firstName: 'Other');
+        $this->customer('Zákazník', $other->id);
+
+        CommandBus::dispatch(new BlockConnectorUserCommand($admin, $other->id, true));
+        $this->actingAsConnector($other);
+
+        self::assertTrue($this->connectorCallFailed($this->callConnectorTool('whoami')));
+        $this->assertDatabaseHas('ai_connector_tool_calls', ['user_provider' => 'staff', 'user_id' => $other->id, 'detail' => 'user_blocked']);
+        self::assertTrue(ConnectorUserBlock::blocks('staff', $other->id));
+        self::assertFalse(ConnectorUserBlock::blocks('users', $other->id));
     }
 
     public function test_a_staff_member_who_is_deleted_loses_the_connection(): void

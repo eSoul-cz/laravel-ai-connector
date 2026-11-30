@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Lunar\Admin\Models\Staff as LunarStaff;
 use Tests\Support\AiConnector\InteractsWithLunarStaff;
+use Tests\Support\Architecture\ConnectorToolRules;
 use Tests\TestCase;
 
 final class PanelWiringTest extends TestCase

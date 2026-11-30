@@ -18,6 +18,8 @@ final class ConsentTest extends TestCase
         parent::setUp();
 
         $this->prepareConnector();
+        // What a deployment sets (AI_CONNECTOR_LOGIN_ROUTE of .env.example; LoginRouteTest reads that file).
+        config()->set('ai-connector.login_route', 'filament.lunar.auth.login');
     }
 
     public function test_an_administrator_connects_an_assistant_and_the_token_is_theirs(): void
