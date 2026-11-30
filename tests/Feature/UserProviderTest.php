@@ -10,11 +10,13 @@ use ESoul\LaravelAiConnector\Tests\Fixtures\Staff;
 use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use ReflectionMethod;
 
 /**
  * Two kinds of principal with colliding ids (customers in `users`, staff in `staff`): a token is bound to the provider it was issued
@@ -157,11 +159,26 @@ final class UserProviderTest extends TestCase
         self::assertSame(1, DB::table('oauth_access_tokens')->count());
     }
 
-    public function test_a_token_from_before_the_provider_was_recorded_still_finds_its_user(): void {
+    public function test_a_token_that_names_no_provider_is_refused_and_so_is_its_refresh(): void {
         $user = $this->user();
         $token = $this->connect($user);
         DB::table('oauth_access_tokens')->update(['user_provider' => null]);
 
-        self::assertSame($user->id, $this->whoami($token)['user']);
+        $this->mcp($token, 'tools/call', ['name' => 'whoami', 'arguments' => (object) []])->assertUnauthorized();
+        $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $this->clientId, 'refresh_token' => $this->refreshToken])
+            ->assertStatus(400)
+            ->assertJsonPath('error', 'invalid_grant');
+    }
+
+    public function test_the_migration_gives_the_tokens_of_before_the_column_the_configured_provider(): void {
+        $this->connect($this->user());
+        DB::table('oauth_access_tokens')->update(['user_provider' => null]);
+        config(['ai-connector.user_provider' => 'users']);
+
+        $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_11_30_000001_add_user_provider_to_oauth_access_tokens.php';
+        self::assertInstanceOf(Migration::class, $migration);
+        new ReflectionMethod($migration, 'up')->invoke($migration);
+
+        self::assertSame(['users'], DB::table('oauth_access_tokens')->pluck('user_provider')->unique()->all());
     }
 }

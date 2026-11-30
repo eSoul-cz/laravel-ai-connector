@@ -19,7 +19,7 @@ The package never imports a class of this project and has no page, tool or audit
 |---|---|
 | `AI_CONNECTOR_ENABLED` | The deploy-time switch. `false` (default): discovery, OAuth and the MCP endpoint answer 404 |
 | `AI_CONNECTOR_PATH`, `AI_CONNECTOR_OAUTH_PATH` | The MCP URL (`APP_URL` + path) and the prefix of the authorize, token and register endpoints |
-| `AI_CONNECTOR_LOGIN_ROUTE` | Where a signed-out person goes at the authorize step, a route name: `filament.admin.auth.login` in the Filament variants, `login` in `laravel-inertia` (the addon puts it in `.env.example`). There is no default in `config/ai-connector.php`: set it in the stack's environment too, or (unless `ai-connector.login_url` is set) a signed-out person at the authorize step gets `401 login_required` and cannot connect |
+| `AI_CONNECTOR_LOGIN_ROUTE` | Where a signed-out person goes at the authorize step, a route name: `filament.admin.auth.login` in the Filament variants, `filament.lunar.auth.login` in `laravel-lunar`, `login` in `laravel-inertia` (the addon puts it in `.env.example`). There is no default in `config/ai-connector.php`: set it in the stack's environment too, or (unless `ai-connector.login_url` is set) a signed-out person at the authorize step gets `401 login_required` and cannot connect |
 | `AI_CONNECTOR_PRINCIPAL_POLICY`, `AI_CONNECTOR_WEB_GUARD`, `AI_CONNECTOR_USER_PROVIDER` | Only for a variant whose principals are not the `users` (see "Principals"). Unset: administrators of `users`, the default guard and its provider |
 | `AI_CONNECTOR_RATE_LIMIT` | Tool calls per minute per connection (per user: twice as many) |
 | `AI_CONNECTOR_LOG_CHANNEL` | The log channel of the structured line per tool call (default: the application's own) |
@@ -63,17 +63,17 @@ final class ListThingsTool extends ConnectorTool
 }
 ```
 
-`ConnectorTool` does the rest for every call: access, ability, level and effect checks, the policy refusals (`authorizeFor()`), validation errors as tool errors, the audit record, the MCP annotations from the effect (read only for `read`, never destructive, never open world). `ConnectorServer` offers every concrete tool class in `app/Infrastructure/Mcp/Tools` by itself (the directory the architecture test reads, so a tool is offered if and only if the rules cover it); a layer of the addon brings its tools by adding files there. A tool class elsewhere is listed in the config key `ai-connector.tools`. A layer adds its part of the client guide in the slot `ai-connector-guide` of `docs/client/ai-connector.md`, and its own developer note as `docs/ai-connector-<layer>.md` (for the CMS, `docs/ai-connector-cms.md`).
+`ConnectorTool` does the rest for every call: access, ability, level and effect checks, the policy refusals (`authorizeFor()`), validation errors as tool errors, the audit record, the MCP annotations from the effect (read only for `read`, never destructive, never open world). `ConnectorServer` offers every concrete tool class in `app/Infrastructure/Mcp/Tools` by itself (the directory the architecture test reads, so a tool is offered if and only if the rules cover it); a layer of the addon brings its tools by adding files there. A tool class elsewhere is listed in the config key `ai-connector.tools`. A layer adds its part of the client guide in the slot `ai-connector-guide` of `docs/client/ai-connector.md`, and its own developer note as `docs/ai-connector-<layer>.md` (for the CMS, `docs/ai-connector-cms.md`; for laravel-lunar, `docs/ai-connector-lunar.md`).
 
 **What no tool does, in any project** (ADR-0004, Decision 8; the guideline layer `ai-connector:laravel` has the same list): change code, templates, configuration, deployment, users, roles or permissions; delete data or media, or run bulk operations (over `ai-connector.limits.max_records_per_call` records); send e-mails, notifications or messages, fetch URLs or cost money; trigger a build, publish or deploy; change site settings, the slug of a published page or the home page; export or return personal data in bulk, secrets, tokens or the audit log; run a raw query or reach another system. `tests/Unit/Architecture/ConnectorToolRulesTest.php` fails when a tool uses a write, mail, HTTP, database, process or a command that is not in `tests/Support/AiConnector/allowed-commands.json`. A command a new tool needs is added to that file in the same pull request. A project whose tools return personal data records in its own ADR what they return (minimal fields).
 
 ## Principals
 
-An assistant acts as a **principal**, an `Illuminate\Contracts\Auth\Authenticatable`: the customer `User` in every variant today, the staff of a shop in a variant whose administrators are not in `users`. Nothing in `core`, nor in a tool, names `User`: a tool takes an `Authenticatable $user` (a tool of a layer whose commands need a model narrows it itself, as `CmsTool::author()` does).
+An assistant acts as a **principal**, an `Illuminate\Contracts\Auth\Authenticatable`: the customer `User` in every variant but `laravel-lunar` (layer `users`), the Lunar staff in `laravel-lunar` (layer `lunar`, [ai-connector-lunar.md](ai-connector-lunar.md)), where the administrators are not in `users`. Nothing in `core`, nor in a tool, names `User`: a tool takes an `Authenticatable $user` (a tool of a layer whose commands need a model narrows it itself, as `CmsTool::author()` does).
 
 `App\Application\Contract\AiConnector\ConnectorPrincipalPolicy` is the one place that knows what a principal is:
 
-| Method | Asked | Default (`App\Infrastructure\AiConnector\UserPrincipalPolicy`) |
+| Method | Asked | Default (`App\Infrastructure\AiConnector\UserPrincipalPolicy`, layer `users`) |
 |---|---|---|
 | `mayConnect($principal)` | at the consent step and on every tool call (the gate `ai-connector.use` is defined from it) | `users.is_admin` |
 | `isAdministrator($principal)` | by the commands and the query that act on other people's connections (revoke a client or everything, block, switch, list everybody's) | `users.is_admin` |
@@ -86,7 +86,7 @@ A policy answers "no" (an empty name) for a principal of another kind, so a cust
 
 **Substituting the policy.** A layer brings its own policy class and names it with `AI_CONNECTOR_PRINCIPAL_POLICY` (config `ai-connector.principal_policy`), together with `AI_CONNECTOR_WEB_GUARD` and `AI_CONNECTOR_USER_PROVIDER`, as lines it appends to `.env.example`, the way a layer sets `AI_CONNECTOR_LOGIN_ROUTE`. No slot of `core` is used, so a layer never competes with `core` for `providers`. The class is resolved by the container (`ConnectorPrincipalPolicy` is a singleton), so it can take dependencies. A test of a layer swaps it with `useConnectorPrincipalPolicy($policy)` of `InteractsWithConnector`.
 
-The principal's model needs Passport's `HasApiTokens` and `OAuthenticatable` (the guard hands it its access token). `core` inserts them into the customer `User` (slots `user-traits` and `user-interfaces`); nothing else in `core` requires `User` to have them, so a variant whose principal is another model gives that model its own setup and may leave the inserts out. A tool may name only the models in `tests/Support/AiConnector/allowed-models.json` (`User`); a layer merges its principal model into that file.
+The principal's model needs Passport's `HasApiTokens` and `OAuthenticatable` (the guard hands it its access token). the layer `users` inserts them into the customer `User` (slots `user-traits` and `user-interfaces`); nothing in `core` requires `User` to have them, so a variant whose principal is another model leaves that layer out and gives the model its own setup (`laravel-lunar` does: `App\Infrastructure\Models\Staff`). A tool may name only the models in `tests/Support/AiConnector/allowed-models.json`; the layer that brings the principal merges its model into that file (`User` in `users`, `Staff` in `lunar`).
 
 ## Audit
 
@@ -100,7 +100,7 @@ Every call writes a row of `ai_connector_tool_calls` and a structured log line: 
 | One user | `php artisan ai-connector:block-user <email>` (`--lift` to allow again; the principal of the configured provider with that email), or the row action of the page. Their calls are refused, they cannot approve a new connection, their tokens stay |
 | One assistant, for every user | `php artisan ai-connector:revoke <client-id>`, or the row action of the page. The client is refused from then on |
 | Everything | `php artisan ai-connector:revoke` (asks; `--force` does not). Clients stay known, people connect again |
-| Your own connection | The **Connected assistants** page (a Filament page in the admin navigation, or in `laravel-inertia` a page of the application with an entry in the account menu; it shows while the connector is on) |
+| Your own connection | The **Connected assistants** page (a Filament page in the admin navigation (in the Lunar panel for `laravel-lunar`), or in `laravel-inertia` a page of the application with an entry in the account menu; it shows while the connector is on) |
 
 The package schedules `passport:purge` and `ai-connector:prune-clients` (unused dynamically registered clients, 30 days) daily.
 

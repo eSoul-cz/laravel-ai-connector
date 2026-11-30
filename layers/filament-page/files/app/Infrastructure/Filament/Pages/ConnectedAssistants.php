@@ -19,6 +19,7 @@ use BackedEnum;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Esoul\LaravelCqrs\Facades\QueryBus;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -39,6 +40,9 @@ use Illuminate\Support\Facades\Gate;
  * "Connected assistants": the Claude or ChatGPT connections of the signed-in person, which they can end at once. An admin also sees
  * everybody's, ends an assistant for every user, blocks a user, and switches the whole connector off and on. Every rule (own versus
  * all, who may revoke or switch) is enforced by the query and the commands, not by this page.
+ *
+ * The signed-in person is the one of the guard of the panel the page is in (`Filament::auth()`: `web` in the `admin` panel, `staff` in
+ * Lunar's), never of the application's default guard, so the page serves every panel the layer of the variant puts it in.
  */
 final class ConnectedAssistants extends Page implements HasTable
 {
@@ -50,7 +54,9 @@ final class ConnectedAssistants extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return config()->boolean('ai-connector.enabled') && Gate::allows(config()->string('ai-connector.ability'));
+        $user = Filament::auth()->user();
+
+        return config()->boolean('ai-connector.enabled') && $user instanceof Authenticatable && Gate::forUser($user)->allows(config()->string('ai-connector.ability'));
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -278,7 +284,7 @@ final class ConnectedAssistants extends Page implements HasTable
 
     private function user(): Authenticatable
     {
-        $user = auth()->user();
+        $user = Filament::auth()->user();
 
         abort_unless($user instanceof Authenticatable, 403);
 

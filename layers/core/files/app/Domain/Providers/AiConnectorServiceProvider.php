@@ -11,7 +11,6 @@ use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Infrastructure\AiConnector\ConnectorAccess;
 use App\Infrastructure\AiConnector\DatabaseConnectorSwitch;
 use App\Infrastructure\AiConnector\EloquentToolCallAuditLog;
-use App\Infrastructure\AiConnector\UserPrincipalPolicy;
 use App\Infrastructure\Console\Commands\PruneConnectorAudit;
 use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -31,18 +30,27 @@ use LogicException;
 final class AiConnectorServiceProvider extends ServiceProvider
 {
     /**
-     * Providers of the layers of this addon that need one of their own (the connections page of laravel-inertia). An addon inserts
-     * one block per slot and file, and `providers` is this provider's, so a layer's provider is registered here when the layer is there.
+     * The principal policy of a variant that names none: the administrators of `users` (layer `users` of the addon).
+     * A variant whose principals are not the customers names its own in `AI_CONNECTOR_PRINCIPAL_POLICY`.
+     */
+    private const string DEFAULT_POLICY = 'App\\Infrastructure\\AiConnector\\UserPrincipalPolicy';
+
+    /**
+     * Providers of the layers of this addon that need one of their own (the connections page of laravel-inertia, the staff wiring of
+     * laravel-lunar). An addon inserts one block per slot and file, and `providers` is this provider's, so the provider of a layer is
+     * registered here, in this order, when its file is there (the class of this namespace of that name). A layer with a provider of its
+     * own adds its name to this list.
      */
     private const array LAYER_PROVIDERS = [
-        'App\\Domain\\Providers\\AiConnectorInertiaServiceProvider',
+        'AiConnectorInertiaServiceProvider',
+        'AiConnectorLunarServiceProvider',
     ];
 
     public function register(): void
     {
         foreach (self::LAYER_PROVIDERS as $provider) {
-            if (class_exists($provider)) {
-                $this->app->register($provider);
+            if (is_file(app_path("Domain/Providers/{$provider}.php"))) {
+                $this->app->register("App\\Domain\\Providers\\{$provider}");
             }
         }
 
@@ -50,7 +58,13 @@ final class AiConnectorServiceProvider extends ServiceProvider
         $this->app->singleton(ConnectorSwitch::class, DatabaseConnectorSwitch::class);
         $this->app->singleton(ConnectorPrincipalPolicy::class, static function (Container $app): ConnectorPrincipalPolicy {
             $class = config('ai-connector.principal_policy');
-            $policy = $app->make(is_string($class) && $class !== '' ? $class : UserPrincipalPolicy::class);
+            $class = is_string($class) && $class !== '' ? $class : self::DEFAULT_POLICY;
+
+            if ( ! class_exists($class)) {
+                throw new LogicException("The principal policy {$class} does not exist: set AI_CONNECTOR_PRINCIPAL_POLICY (ai-connector.principal_policy) to a class that implements " . ConnectorPrincipalPolicy::class . '.');
+            }
+
+            $policy = $app->make($class);
 
             return $policy instanceof ConnectorPrincipalPolicy
                 ? $policy
