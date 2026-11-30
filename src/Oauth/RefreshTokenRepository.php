@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ESoul\LaravelAiConnector\Oauth;
 
+use ESoul\LaravelAiConnector\AiConnector;
 use Laravel\Passport\Bridge\RefreshTokenRepository as PassportRefreshTokenRepository;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -38,6 +39,15 @@ final class RefreshTokenRepository extends PassportRefreshTokenRepository
             return true;
         }
 
-        return Passport::token()->newQuery()->toBase()->where('id', $accessTokenId)->where('revoked', false)->doesntExist();
+        $accessToken = Passport::token()->newQuery()->toBase()->where('id', $accessTokenId)->where('revoked', false)->first(['id', 'user_provider']);
+
+        if ($accessToken === null) {
+            return true;
+        }
+
+        // The new access token would be issued for the guard's provider as it is now: a grant of another provider ends here.
+        $issuedFor = $accessToken->user_provider ?? null;
+
+        return is_string($issuedFor) && $issuedFor !== '' && $issuedFor !== AiConnector::userProvider();
     }
 }

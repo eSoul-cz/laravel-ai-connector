@@ -13,7 +13,7 @@ use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 
 /**
- * Stores the access tokens of the package's grant in Passport's table, with the resource they are bound to: this repository
+ * Stores the access tokens of the package's grant in Passport's table, with the resource they are bound to and the auth provider of their user: this repository
  * serves only the MCP endpoint, so every token it stores is bound to the MCP URL. Passport's own repository (which the resource
  * server uses to check revocation on every request) is left as it is.
  */
@@ -36,6 +36,7 @@ final class AccessTokenRepository extends PassportAccessTokenRepository
             'revoked' => false,
             'expires_at' => $accessTokenEntity->getExpiryDateTime(),
             'resource' => AiConnector::mcpUrl(),
+            'user_provider' => AiConnector::userProvider(),
         ])->save();
 
         $this->clients->touch($clientId);

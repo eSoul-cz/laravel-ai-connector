@@ -35,6 +35,9 @@ final class AiConnector
     /** @var (Closure(Authenticatable): bool)|null */
     private static ?Closure $mayConnect = null;
 
+    /** The provider the package put into the configuration of the guard itself (null: the application defined the guard). */
+    private static ?string $managedProvider = null;
+
     /**
      * Registers the MCP endpoint at the connector path for the given server, behind the package's middleware, which run before
      * everything else on the route: the switch (`ai-connector.enabled`, 404 while off) and the guard (`ai-connector.auth`, 401
@@ -130,6 +133,37 @@ final class AiConnector
         return true;
     }
 
+    /**
+     * The auth provider that finds the user of a token, and that a token is bound to (`oauth_access_tokens.user_provider`). A
+     * guard the application defined in `config/auth.php` keeps its own provider; otherwise it is `ai-connector.user_provider`, else
+     * the provider of `ai-connector.web_guard` (the default guard when that is null), else `users`. It is read when it is needed,
+     * not when the package registers, so a value that application providers or the environment set later still counts.
+     */
+    public static function userProvider(): string {
+        $defined = config('auth.guards.' . self::GUARD . '.provider');
+
+        if (is_string($defined) && $defined !== '' && $defined !== self::$managedProvider) {
+            return $defined;
+        }
+
+        $configured = config('ai-connector.user_provider');
+
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        $guard = config('ai-connector.web_guard');
+        $guard = is_string($guard) && $guard !== '' ? $guard : config('auth.defaults.guard', 'web');
+        $provider = is_string($guard) ? config('auth.guards.' . $guard . '.provider') : null;
+
+        return is_string($provider) && $provider !== '' ? $provider : 'users';
+    }
+
+    /** @internal Called by the service provider: the provider it wrote into the guard's configuration, or null when it wrote none. */
+    public static function manageGuardProvider(?string $provider): void {
+        self::$managedProvider = $provider;
+    }
+
     /** The absolute URL of the MCP endpoint, which is the resource every token is bound to. */
     public static function mcpUrl(): string {
         return url(trim(config()->string('ai-connector.path'), '/'));
@@ -199,7 +233,7 @@ final class AiConnector
         return $string;
     }
 
-    /** Forgets the hooks (tests, Octane workers that reboot the application). */
+    /** Forgets the hooks (tests, Octane workers that reboot the application). The guard's provider is set while the application registers, not here. */
     public static function flush(): void {
         self::$enabled = null;
         self::$mayConnect = null;

@@ -11,6 +11,7 @@ use ESoul\LaravelAiConnector\Tests\Fixtures\TestServer;
 use ESoul\LaravelAiConnector\Tests\Fixtures\User;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Config\Repository;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -143,7 +144,7 @@ abstract class TestCase extends Orchestra
      * @param  list<string>|null  $scopes  what the client asks for; null leaves the scope out of the request
      * @return string the access token
      */
-    protected function connect(User $user, AccessLevel $level = AccessLevel::Propose, ?array $scopes = ['read', 'propose'], ?string $clientId = null): string {
+    protected function connect(Authenticatable $user, AccessLevel $level = AccessLevel::Propose, ?array $scopes = ['read', 'propose'], ?string $clientId = null): string {
         $clientId ??= $this->registerClient();
         $this->clientId = $clientId;
         $verifier = bin2hex(random_bytes(32));
