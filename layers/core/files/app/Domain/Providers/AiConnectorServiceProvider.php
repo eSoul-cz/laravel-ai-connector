@@ -38,18 +38,19 @@ final class AiConnectorServiceProvider extends ServiceProvider
     /**
      * Providers of the layers of this addon that need one of their own (the connections page of laravel-inertia, the staff wiring of
      * laravel-lunar). An addon inserts one block per slot and file, and `providers` is this provider's, so the provider of a layer is
-     * registered here, in this order, when the layer is there. A layer with a provider of its own adds its class to this list.
+     * registered here, in this order, when its file is there (the class of this namespace of that name). A layer with a provider of its
+     * own adds its name to this list.
      */
     private const array LAYER_PROVIDERS = [
-        'App\\Domain\\Providers\\AiConnectorInertiaServiceProvider',
-        'App\\Domain\\Providers\\AiConnectorLunarServiceProvider',
+        'AiConnectorInertiaServiceProvider',
+        'AiConnectorLunarServiceProvider',
     ];
 
     public function register(): void
     {
         foreach (self::LAYER_PROVIDERS as $provider) {
-            if (class_exists($provider)) {
-                $this->app->register($provider);
+            if (is_file(app_path("Domain/Providers/{$provider}.php"))) {
+                $this->app->register("App\\Domain\\Providers\\{$provider}");
             }
         }
 
