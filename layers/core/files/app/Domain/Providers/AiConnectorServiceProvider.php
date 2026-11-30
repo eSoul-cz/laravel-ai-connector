@@ -31,7 +31,7 @@ final class AiConnectorServiceProvider extends ServiceProvider
      * one block per slot and file, and `providers` is this provider's, so a layer's provider is registered here when the layer is there.
      */
     private const array LAYER_PROVIDERS = [
-        AiConnectorInertiaServiceProvider::class,
+        'App\\Domain\\Providers\\AiConnectorInertiaServiceProvider',
     ];
 
     public function register(): void
