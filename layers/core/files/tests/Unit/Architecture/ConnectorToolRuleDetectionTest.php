@@ -130,8 +130,8 @@ final class ConnectorToolRuleDetectionTest extends TestCase
     {
         $tool = self::tool("<?php\nuse App\\Infrastructure\\Models\\Staff;\n");
 
-        // Strict by default: the list of the core names the User only.
-        self::assertCount(1, ConnectorToolRules::dependencies([$tool], []));
+        // Strict: with no model allowed (the list of a layer is not this test's business) the tool is reported.
+        self::assertCount(1, ConnectorToolRules::dependencies([$tool], [], []));
         self::assertCount(1, ConnectorToolRules::dependencies([$tool], [], ['App\Infrastructure\Models\User']));
         // A layer whose principal is another model names it, and the models are matched by their namespace boundary.
         self::assertSame([], ConnectorToolRules::dependencies([$tool], [], ['App\Infrastructure\Models\User', 'App\Infrastructure\Models\Staff']));

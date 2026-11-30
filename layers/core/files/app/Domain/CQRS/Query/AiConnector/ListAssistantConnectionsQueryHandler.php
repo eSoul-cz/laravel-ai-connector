@@ -42,7 +42,8 @@ final readonly class ListAssistantConnectionsQueryHandler implements QueryHandle
 
         $actorId = ConnectorPrincipal::id($actor);
 
-        if ($actorId === null) {
+        // An actor of another provider than the connector's has no connections here, even with an id that is somebody's.
+        if ($actorId === null || ! ConnectorPrincipal::isOfProvider($actor)) {
             return [];
         }
 

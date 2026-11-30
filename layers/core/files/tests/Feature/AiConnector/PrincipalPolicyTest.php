@@ -6,6 +6,7 @@ namespace Tests\Feature\AiConnector;
 
 use App\Application\Contract\AiConnector\ConnectorPrincipalPolicy;
 use App\Application\Dto\AiConnector\AssistantConnection;
+use App\Domain\AiConnector\ConnectionNotFound;
 use App\Domain\AiConnector\ConnectorLevel;
 use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Domain\CQRS\Command\AiConnector\BlockConnectorUserCommand;
@@ -151,13 +152,13 @@ final class PrincipalPolicyTest extends TestCase
 
         self::assertTrue(ConnectorUserBlock::blocks(self::FAKE, $owner->id));
         self::assertFalse(ConnectorUserBlock::blocks('users', $customer->id));
-        self::assertTrue($this->connectorCallFailed($this->callConnectorTool('whoami', token: $ownerToken)));
+        self::assertTrue($this->connectorCallFailed($this->callConnectorTool('whoami', token: $ownerToken)->assertOk()));
         $this->assertDatabaseHas('ai_connector_tool_calls', ['user_provider' => self::FAKE, 'detail' => 'user_blocked']);
 
         $this->useProvider('users');
         $customerToken = $this->tokenOf($customer);
 
-        self::assertFalse($this->connectorCallFailed($this->callConnectorTool('whoami', token: $customerToken)));
+        self::assertFalse($this->connectorCallFailed($this->callConnectorTool('whoami', token: $customerToken)->assertOk()));
         self::assertSame('users', ConnectorToolCall::query()->latest('id')->firstOrFail()->user_provider);
 
         // The block is lifted for the principal of its provider only.
@@ -165,7 +166,7 @@ final class PrincipalPolicyTest extends TestCase
         CommandBus::dispatch(new BlockConnectorUserCommand(null, $owner->id, false));
 
         self::assertFalse(ConnectorUserBlock::blocks(self::FAKE, $owner->id));
-        self::assertFalse($this->connectorCallFailed($this->callConnectorTool('whoami', token: $ownerToken)));
+        self::assertFalse($this->connectorCallFailed($this->callConnectorTool('whoami', token: $ownerToken)->assertOk()));
     }
 
     public function test_a_block_of_a_customer_does_not_touch_the_principal_with_the_same_id(): void
@@ -178,7 +179,7 @@ final class PrincipalPolicyTest extends TestCase
         $token = $this->tokenOf($owner);
 
         self::assertFalse(ConnectorUserBlock::blocks(self::FAKE, $owner->id));
-        self::assertFalse($this->connectorCallFailed($this->callConnectorTool('whoami', token: $token)));
+        self::assertFalse($this->connectorCallFailed($this->callConnectorTool('whoami', token: $token)->assertOk()));
         self::assertSame([], app(ConnectorAccess::class)->blockedPrincipals());
 
         $this->useProvider('users');
@@ -269,6 +270,47 @@ final class PrincipalPolicyTest extends TestCase
         self::assertFalse((bool) DB::table('oauth_access_tokens')->where('user_provider', 'users')->value('revoked'));
     }
 
+    public function test_a_block_is_written_for_its_provider_and_id_only(): void
+    {
+        [$customer, $owner] = $this->collidingPair();
+        $clerk = $this->principal('clerk');
+        $this->useProvider(self::FAKE);
+        CommandBus::dispatch(new BlockConnectorUserCommand(null, $owner->id, true));
+        CommandBus::dispatch(new BlockConnectorUserCommand(null, $clerk->id, true));
+        $this->useProvider('users');
+        CommandBus::dispatch(new BlockConnectorUserCommand(null, $customer->id, true));
+        DB::table('ai_connector_user_blocks')->update(['blocked_at' => '2020-01-01 00:00:00', 'blocked_by' => 99]);
+
+        // Blocking one again changes its own row and no other.
+        CommandBus::dispatch(new BlockConnectorUserCommand(null, $customer->id, true));
+
+        self::assertSame(3, DB::table('ai_connector_user_blocks')->count());
+        self::assertNotSame('2020-01-01 00:00:00', DB::table('ai_connector_user_blocks')->where('user_provider', 'users')->value('blocked_at'));
+        self::assertSame(2, DB::table('ai_connector_user_blocks')->where('user_provider', self::FAKE)->where('blocked_at', '2020-01-01 00:00:00')->where('blocked_by', 99)->count());
+    }
+
+    public function test_an_actor_of_another_provider_with_the_id_of_the_owner_is_not_the_owner(): void
+    {
+        [$customer, $owner] = $this->collidingPair();
+        $this->useProvider(self::FAKE);
+        $this->actingAsConnector($owner);
+        $clientId = (string) $this->connectorClientId;
+        // The page hands over the user of the default guard (a customer who is no administrator of the staff policy), not the staff member.
+        $stranger = $customer;
+
+        self::assertSame([], $this->connections($stranger));
+
+        try {
+            CommandBus::dispatch(new RevokeAssistantConnectionCommand($stranger, $owner->id, $clientId));
+            self::fail('A customer with the staff member\'s id revoked the connection.');
+        } catch (ConnectionNotFound) {
+            // Expected.
+        }
+
+        self::assertFalse((bool) DB::table('oauth_access_tokens')->value('revoked'));
+        self::assertSame(1, CommandBus::dispatch(new RevokeAssistantConnectionCommand($owner, $owner->id, $clientId)));
+    }
+
     public function test_the_policy_decides_who_administers(): void
     {
         $owner = $this->principal('owner');
@@ -316,16 +358,34 @@ final class PrincipalPolicyTest extends TestCase
     public function test_the_principal_id_is_an_integer_or_nothing(): void
     {
         $user = User::factory()->create();
-        $other = new class implements Authenticatable
+        $other = $this->withIdentifier('0b5a8c5e-3f0a-4a8e-9a53-2f6c2b7b9d11');
+
+        self::assertSame($user->id, ConnectorPrincipal::id($user));
+        self::assertNull(ConnectorPrincipal::id($other));
+        self::assertSame(7, ConnectorPrincipal::id($this->withIdentifier(7)));
+        self::assertSame(7, ConnectorPrincipal::id($this->withIdentifier('7')));
+        self::assertSame(PHP_INT_MAX, ConnectorPrincipal::id($this->withIdentifier((string) PHP_INT_MAX)));
+        // Past the integer range, with leading zeros, negative: no id, never another number.
+        self::assertNull(ConnectorPrincipal::id($this->withIdentifier('9223372036854775808')));
+        self::assertNull(ConnectorPrincipal::id($this->withIdentifier('007')));
+        self::assertNull(ConnectorPrincipal::id($this->withIdentifier(-3)));
+        self::assertFalse(app(ConnectorAccess::class)->mayConnect($other));
+    }
+
+    private function withIdentifier(int|string $identifier): Authenticatable
+    {
+        return new class($identifier) implements Authenticatable
         {
+            public function __construct(private readonly int|string $identifier) {}
+
             public function getAuthIdentifierName(): string
             {
-                return 'uuid';
+                return 'id';
             }
 
-            public function getAuthIdentifier(): string
+            public function getAuthIdentifier(): int|string
             {
-                return '0b5a8c5e-3f0a-4a8e-9a53-2f6c2b7b9d11';
+                return $this->identifier;
             }
 
             public function getAuthPasswordName(): string
@@ -350,10 +410,6 @@ final class PrincipalPolicyTest extends TestCase
                 return '';
             }
         };
-
-        self::assertSame($user->id, ConnectorPrincipal::id($user));
-        self::assertNull(ConnectorPrincipal::id($other));
-        self::assertFalse(app(ConnectorAccess::class)->mayConnect($other));
     }
 
     /** Points the connector at the principals of a provider: the guard's provider, the approving guard and the policy that goes with it. */

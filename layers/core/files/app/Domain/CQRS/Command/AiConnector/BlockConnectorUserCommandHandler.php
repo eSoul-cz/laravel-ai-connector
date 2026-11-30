@@ -37,7 +37,9 @@ final readonly class BlockConnectorUserCommandHandler implements CommandHandlerI
         $provider = ConnectorPrincipal::provider();
 
         if ($command->blocked) {
-            ConnectorUserBlock::query()->updateOrCreate(
+            // At the level of the query: a block has no primary key for Eloquent to update an instance by, and an instance would be
+            // saved without a `where`, over every block.
+            ConnectorUserBlock::query()->toBase()->updateOrInsert(
                 ['user_provider' => $provider, 'user_id' => $command->userId],
                 ['blocked_at' => now(), 'blocked_by' => $command->actingUser === null ? null : ConnectorPrincipal::id($command->actingUser)],
             );

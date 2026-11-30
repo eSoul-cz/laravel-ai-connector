@@ -37,7 +37,10 @@ final readonly class RevokeAssistantConnectionCommandHandler implements CommandH
         }
 
         // Somebody else's connection is reported as missing: a person who may not touch it learns nothing about it.
-        if (ConnectorPrincipal::id($command->actingUser) !== $command->userId && ! $this->principals->isAdministrator($command->actingUser)) {
+        // One's own connection: the same id and the same provider (an actor of another provider with this id is somebody else).
+        $own = ConnectorPrincipal::id($command->actingUser) === $command->userId && ConnectorPrincipal::isOfProvider($command->actingUser);
+
+        if ( ! $own && ! $this->principals->isAdministrator($command->actingUser)) {
             throw new ConnectionNotFound($command->clientId, $command->userId);
         }
 
