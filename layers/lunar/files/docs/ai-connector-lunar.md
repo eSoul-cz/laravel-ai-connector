@@ -84,17 +84,17 @@ commands and queries only, and have their commands in `tests/Support/AiConnector
 | Tool | Effect | Input | What it does |
 |---|---|---|---|
 | `list_products` | read | `search`, `status` (`draft`/`published`), `limit`, `offset` | products that are not deleted, newest change first: id, name, status, product type, SKUs, whether a change waits |
-| `get_product` | read | `product_id` | status, product type, the texts of **every language** (`texts.<field>.<code>`), collections, variants (id and SKU only), the open pending change |
+| `get_product` | read | `product_id` | status, the `version`, product type, the texts of **every language** (`texts.<field>.<code>`), collections, variants (id and SKU only), the open pending change |
 | `list_collections` | read | `search`, `limit`, `offset` | id, name, parent, group |
 | `list_product_types` | read | none | the product types (with the text fields each has an attribute for) and the tax classes, which a draft has to name |
 | `list_languages` | read | none | the shop's languages and the default one |
 | `list_pending_changes` | read | `status` (default `pending`), `limit`, `offset` | the proposed changes with the value the assistant saw and the proposed one, who proposed them, who decided |
-| `propose_product_texts` | propose | `product_id`, `language`, `name`, `description`, `seo_title`, `seo_description` (the ones the project offers) | puts the texts of **one language** into the product's pending change |
-| `propose_product_collections` | propose | `product_id`, `collection_ids` | puts the complete list of collections into the pending change |
+| `propose_product_texts` | propose | `product_id`, `version`, `language`, `name`, `description`, `seo_title`, `seo_description` (the ones the project offers) | puts the texts of **one language** into the product's pending change |
+| `propose_product_collections` | propose | `product_id`, `version`, `collection_ids` | puts the complete list of collections into the pending change |
 | `create_product_draft` | propose | `name`, `product_type_id`, `tax_class_id`, `language`, `description`, `seo_*`, `collection_ids` | creates a **draft** product |
 
 A list is read with `limit` and `offset`: at most 50 records, and never more than the connector's `ai-connector.limits.max_records_per_call` (20 unless the
-project raises it). Unknown arguments are refused, so an assistant never believes it set a price.
+project raises it). Unknown arguments are refused, so an assistant never believes it set a price. `search` is plain text: `%`, `_` and `!` are literal characters (an SKU such as `ABC_123` is found as written).
 
 ### Who may use it
 
@@ -114,16 +114,19 @@ change** (`ai_connector_catalogue_changes`, model `CataloguePendingChange`):
   withdraws the earlier entry of its key, and when nothing is left the change is withdrawn (status `discarded`, no decider);
 - the entries are per field and language (`name:cs`, `description:en`) and for the collections, each with **the value the assistant saw** (`from`), the
   proposed value (`to`), who proposed it (the principal by auth provider and id, their name then, the assistant's name) and when;
+- `revision` counts the writes of the change (a merge moves it); a person decides on the revision they were shown;
 - `status` is `pending`, `applied` or `discarded`; `decided_by_provider`, `decided_by_id`, `decided_by_name` and `decided_at` say who decided and when.
 
 Staff with `catalog:manage-products` decide on the page **Pending changes** (Czech: Čekající změny) in the *Catalog* group of the Lunar panel
 (`/admin/catalogue-pending-changes`, added by `AiConnectorLunarCatalogueServiceProvider`, which `core` registers). It lists the changes (filter: status, search by
 product), shows the old and the new value per field and language in a modal, and has **Apply** and **Discard**. It is there while the connector is switched off, so
 nothing proposed is lost. The page decides nothing itself: `ApplyPendingChangeCommand` and `DiscardPendingChangeCommand` check the permission, work in a transaction
-with `lockForUpdate`, refuse a change that is not pending (`PendingChangeNotPending`, "somebody decided first") and record the decider: the pattern of indcom_eshop's
+with `lockForUpdate`, refuse a change that is not pending (`PendingChangeNotPending`, "somebody decided first"), refuse one whose `revision` is not the one the person was shown (`PendingChangeModified`: the confirmation modal shows what is applied and carries its revision, so a proposal that an assistant merges in after it was opened is never applied or discarded unseen) and record the decider (by the connector's auth provider and id; staff who are not principals of that provider are refused rather than recorded under it): the pattern of indcom_eshop's
 `ParameterProposals` and `ReviewParameterProposalCommandHandler`.
 
-**The stale check.** Applying refuses an entry whose live value is no longer what the assistant saw: a person edited the name meanwhile, an import wrote it, the
+**What the assistant saw.** `get_product` returns a `version` (a fingerprint of the texts of the offered fields in every language and of the collections) and a proposal has to send it back: it is refused, with nothing saved, when the product changed after the assistant read it. So the `from` of an entry is the value the assistant read, not merely the one at the moment it proposed. The version covers the whole product, so a change to any offered text or to the collections makes the assistant read again (conservative on purpose).
+
+**The stale check.** From the proposal on, applying refuses an entry whose live value is no longer what the assistant saw (the `from` of the entry): a person edited the name meanwhile, an import wrote it, the
 collections changed. Nothing is applied (not even the entries that are fine), the message says which field and language changed, and the page marks the
 change and disables **Apply**. The person discards it, or the assistant proposes again: a new proposal for the same field is based on what the shop holds
 now and replaces the stale entry. This is what protects an ERP's overwrites (below).
