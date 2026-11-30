@@ -6,6 +6,7 @@ namespace Tests\Feature\AiConnector;
 
 use App\Application\Contract\AiConnector\ConnectorSwitch;
 use App\Domain\AiConnector\ConnectorLevel;
+use App\Domain\AiConnector\ConnectorPrincipal;
 use App\Domain\CQRS\Command\AiConnector\BlockConnectorUserCommand;
 use App\Domain\CQRS\Command\AiConnector\RevokeAssistantConnectionCommand;
 use App\Infrastructure\Filament\Pages\ConnectedAssistants;
@@ -100,10 +101,10 @@ final class ConnectedAssistantsTest extends TestCase
         $page = Livewire::actingAs($admin)->test(ConnectedAssistants::class)->filterTable('everybody', true);
 
         $page->callTableAction('toggleBlock', $key);
-        self::assertTrue(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+        self::assertTrue(ConnectorUserBlock::blocks(ConnectorPrincipal::provider(), $other->id));
 
         $page->callTableAction('toggleBlock', $key);
-        self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+        self::assertFalse(ConnectorUserBlock::blocks(ConnectorPrincipal::provider(), $other->id));
     }
 
     public function test_a_blocked_user_without_a_connection_is_unblocked_from_the_header(): void
@@ -126,7 +127,7 @@ final class ConnectedAssistantsTest extends TestCase
             ->callAction('unblockUser', ['user_id' => $other->id])
             ->assertNotified();
 
-        self::assertFalse(ConnectorUserBlock::query()->whereKey($other->id)->exists());
+        self::assertFalse(ConnectorUserBlock::blocks(ConnectorPrincipal::provider(), $other->id));
     }
 
     public function test_an_admin_switches_the_connector_off_and_on_from_the_page(): void
