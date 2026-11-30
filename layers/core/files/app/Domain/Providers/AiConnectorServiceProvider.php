@@ -44,6 +44,7 @@ final class AiConnectorServiceProvider extends ServiceProvider
     private const array LAYER_PROVIDERS = [
         'AiConnectorInertiaServiceProvider',
         'AiConnectorLunarServiceProvider',
+        'AiConnectorLunarCatalogueServiceProvider',
     ];
 
     public function register(): void

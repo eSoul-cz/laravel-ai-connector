@@ -91,6 +91,13 @@ Where the pieces live:
    - `lunar`, for `laravel-lunar`: the Lunar staff as the principals (`Staff` with Passport's tokens, the policy: administrators by
      the `admin` flag), the page added to Lunar's panel, the environment keys and the tests. Its provider is registered by `core`
      (amended 2026-11-30, Decision 4).
+   - `lunar-catalogue`, for `laravel-lunar` (amended 2026-11-30, plan slice AC10c): the catalogue tools in
+     `app/Infrastructure/Mcp/Tools/Catalogue` (read: products, collections, product types with the tax classes, languages, pending
+     changes; propose: texts per language, collections, new products as drafts), the commands and queries behind them, the pending
+     change (model, migration, apply and discard with the stale check) and its page in Lunar's panel, the config of the text
+     attributes, the migration and the tests. Its provider is registered by `core` as `lunar`'s is. Lunar's models are resolved
+     through the `ModelManifest`. Its developer note and its section of the Czech guide are in the layer `lunar` (an addon writes a
+     file once and inserts one block per slot, and the two layers always go together).
    - `inertia`, for `laravel-inertia`: the same connections page as an Inertia page (list, revoke, revoke for everybody, block and
      unblock, the global switch), with its controller, middleware and routes, an entry in the account menu and its own provider
      (amended 2026-11-30, see Decision 4). It uses the slots `routes` and `user-menu`; `core` registers its provider, because
@@ -112,7 +119,8 @@ Where the pieces live:
      added to the registered panel, because the panel's callback is the project's; `core` registers that provider from its list of
      layer providers, the same way as `inertia`'s, so no second layer inserts into `providers`. The customer `User` gets no
      Passport traits: the traits come from the layer `users`, which this variant does not list. Who may connect is
-     the `admin` flag of the staff member (ADR-0004 Decision 4); a project widens it with its own policy class.
+     the `admin` flag of the staff member (ADR-0004 Decision 4); a project widens it with its own policy class. *Amended
+     2026-11-30:* the variant adds `lunar-catalogue` after `lunar`: `["core", "filament-page", "lunar", "lunar-catalogue"]`.
    - Other stacks (LSR, Astro SSR) get repositories of their own on their own packages.
    - The content tools are: list and read pages, list block types, create a draft page, propose a revision, list
      revisions and restore one.
