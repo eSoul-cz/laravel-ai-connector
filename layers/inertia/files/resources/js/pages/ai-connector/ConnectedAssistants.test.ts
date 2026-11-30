@@ -155,7 +155,14 @@ describe('ai-connector/ConnectedAssistants', () => {
         const put = vi.spyOn(router, 'put').mockImplementation(() => {});
         page = await mountPage(
             ConnectedAssistants,
-            { ...props, connections: [], blockableUsers: [{ id: 5, name: 'Eva Dvořáková' }, { id: 6, name: 'Karel Malý' }] },
+            {
+                ...props,
+                connections: [],
+                blockableUsers: [
+                    { id: 5, name: 'Eva Dvořáková' },
+                    { id: 6, name: 'Karel Malý' },
+                ],
+            },
             index.url(),
         );
 
