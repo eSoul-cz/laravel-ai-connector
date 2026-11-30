@@ -17,6 +17,10 @@ _Avoid_: MCP server (for the whole thing), integration, plugin
 One user's authorisation of one assistant, with an access level; the user or an admin can revoke it.
 _Avoid_: token, session, grant
 
+**Principal**:
+Whoever an assistant acts as: the signed-in user who approved the connection, whichever table they are in (customers, staff). Named by its auth provider and id; a policy says who may connect and who administers the connections.
+_Avoid_: account, identity
+
 **Access level**:
 What a connection may do: *read only* or *read and propose changes*; never more than its user may do.
 _Avoid_: scope (in conversation), permission, role
