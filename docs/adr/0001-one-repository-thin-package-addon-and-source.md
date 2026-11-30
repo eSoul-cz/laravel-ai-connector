@@ -73,7 +73,7 @@ Where the pieces live:
 3. **The addon carries everything a project owns.** Layers:
    - `core`, for every declared variant:
      - the package requirement, config and environment keys;
-     - `HasApiTokens` and the OAuth interface on `User`, through the `user-traits` and `user-interfaces` slots;
+     - the principal contract, `ConnectorPrincipalPolicy`, and its keys (the auth provider and the id), whatever the principal is;
      - the consent page;
      - the audit log, the switches and the rate limits;
      - `ConnectorTool`, the base of every tool, which checks access, ability and effect and audits around `handle()`;
@@ -81,8 +81,16 @@ Where the pieces live:
      - the architecture test that keeps tools away from writes and outbound calls;
      - the client guide, linked from the `addons` slot of the README;
      - the guideline source in `esoul-guidelines.json`, with `"url": "@addon"`.
-   - `filament`, for the Filament variants: the connections page (list, revoke, the admin's global switch). The panel
-     discovers it from `app/Infrastructure/Filament/Pages`, so no slot is needed.
+   - `users`, for every Laravel variant but `laravel-lunar` (amended 2026-11-30, see Decision 4): the customer `User` as the
+     principal: `HasApiTokens` and the OAuth interface on `User`, through the `user-traits` and `user-interfaces` slots, the
+     default policy (`users.is_admin`) and the tests for it. A variant whose principals are not the customers leaves it out.
+   - `filament-page`, for the Filament variants and `laravel-lunar`: the connections page (list, revoke, the admin's global
+     switch), which takes the signed-in person from the guard of its panel.
+   - `filament`, for the Filament variants: the sign-in and the tests of the page in the admin panel. The panel discovers the page
+     from `app/Infrastructure/Filament/Pages`, so no slot is needed.
+   - `lunar`, for `laravel-lunar`: the Lunar staff as the principals (`Staff` with Passport's tokens, the policy: administrators by
+     the `admin` flag), the page added to Lunar's panel, the environment keys and the tests. Its provider is registered by `core`
+     (amended 2026-11-30, Decision 4).
    - `inertia`, for `laravel-inertia`: the same connections page as an Inertia page (list, revoke, revoke for everybody, block and
      unblock, the global switch), with its controller, middleware and routes, an entry in the account menu and its own provider
      (amended 2026-11-30, see Decision 4). It uses the slots `routes` and `user-menu`; `core` registers its provider, because
@@ -98,7 +106,13 @@ Where the pieces live:
      (`laravel/auth-inertia`, app-templates#13), and the addon declares it as `["core", "inertia"]`. The login route is
      per layer: `core` has no default and each layer puts it in `.env.example` (`filament.admin.auth.login`, `login`),
      so a deployment that does not set it fails closed (ADR-0004 Decision 13).
-   - `laravel-lunar` waits for slots for Lunar's `Staff` model and panel.
+   - `laravel-lunar` waited for slots for Lunar's `Staff` model and panel. *Amended 2026-11-30:* it needs none, and the addon
+     declares it as `["core", "filament-page", "lunar"]`. Lunar's `Staff` is not in its `ModelManifest`, so the layer's own provider
+     sets the model of the auth provider `staff` (Lunar sets the provider in its own boot, the layer's runs after it); the page is
+     added to the registered panel, because the panel's callback is the project's; `core` registers that provider from its list of
+     layer providers, the same way as `inertia`'s, so no second layer inserts into `providers`. The customer `User` gets no
+     Passport traits: the traits come from the layer `users`, which this variant does not list. Who may connect is
+     the `admin` flag of the staff member (ADR-0004 Decision 4); a project widens it with its own policy class.
    - Other stacks (LSR, Astro SSR) get repositories of their own on their own packages.
    - The content tools are: list and read pages, list block types, create a draft page, propose a revision, list
      revisions and restore one.

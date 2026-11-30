@@ -16,16 +16,18 @@ Status: first delivery, package released as `0.1.0` (ADR-0001 Decision 5); not y
 | [Template addon](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0005-template-addons.md): everything a project owns (consent and connections pages, audit, switches, rate limits, the base tool, the tools, the client guide) | `ai-connector` | `addon.json`, `layers/` |
 | [Guideline source](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0006-guideline-sources.md): the rules for connector code | `ai-connector` (layer `ai-connector:laravel`) | `guidelines/` |
 
-The addon declares `laravel-cms`, `laravel-filament`, `laravel-inertia-filament`, `laravel-inertia` and `astro-cms` (the nginx
+The addon declares `laravel-cms`, `laravel-filament`, `laravel-inertia-filament`, `laravel-inertia`, `laravel-lunar` and `astro-cms` (the nginx
 locations of a CMS site). Its layers, per variant:
 
 | Variant | Layers | The connections page, "Connected assistants" | Sign-in the assistants' people are sent to (`AI_CONNECTOR_LOGIN_ROUTE`) |
 |---|---|---|---|
-| `laravel-filament`, `laravel-inertia-filament` | `core`, `filament` | A Filament page of the admin panel | `filament.admin.auth.login` |
-| `laravel-cms` | `core`, `filament`, `cms` | The same, and the content tools | `filament.admin.auth.login` |
-| `laravel-inertia` | `core`, `inertia` | A Vue page (`/connected-assistants`) with an entry in the account menu, for who may use the connector (admins by default) | `login` (the sign-in of `laravel/auth-inertia`) |
+| `laravel-filament`, `laravel-inertia-filament` | `core`, `users`, `filament-page`, `filament` | A Filament page of the admin panel | `filament.admin.auth.login` |
+| `laravel-cms` | `core`, `users`, `filament-page`, `filament`, `cms` | The same, and the content tools | `filament.admin.auth.login` |
+| `laravel-inertia` | `core`, `users`, `inertia` | A Vue page (`/connected-assistants`) with an entry in the account menu, for who may use the connector (admins by default) | `login` (the sign-in of `laravel/auth-inertia`) |
+| `laravel-lunar` | `core`, `filament-page`, `lunar` | The same Filament page, in Lunar's panel (`/admin/connected-assistants`); the principals are the **Lunar staff** (guard `staff`, administrators by the `admin` flag), never the customers, who get no tokens | `filament.lunar.auth.login` |
 | `astro-cms` | `nginx` | none (the backend is the `laravel-cms` project) | none |
 
+- `users` is the customer `User` as the principal (Passport's traits on `User`, the `is_admin` policy, the tests for it); `laravel-lunar` leaves it out. `filament-page` is the Filament page, shared by the admin panel (`filament`) and Lunar's panel (`lunar`).
 - `core` is every Laravel variant's base: the consent page (a Blade page, so a variant without an admin panel needs none), the audit,
   the switches, the rate limits, the base tool and the MCP server. Its config has **no** login route: a layer sets
   `AI_CONNECTOR_LOGIN_ROUTE` in `.env.example`, and a deployment must set it too. Without it, and without `ai-connector.login_url`, a
@@ -49,7 +51,7 @@ An assistant acts as a **principal**: any authenticatable the guard `ai-connecto
 | `ai-connector.web_guard` (`AI_CONNECTOR_WEB_GUARD`) | the default guard | The session guard of the people who approve a connection |
 | `ai-connector.user_provider` (`AI_CONNECTOR_USER_PROVIDER`) | the provider of the web guard | The auth provider of the principals: it finds the user of a token, and keys blocks and audit rows |
 
-A layer that has other principals (a `lunar` layer for the staff of Lunar) substitutes the policy **without a slot of `core`**: it brings its own policy class (as a file) and appends the three lines above to `.env.example`, like the login route. The default `users` policy stays in `core`. `core` still inserts Passport's `HasApiTokens` and `OAuthenticatable` into the customer `User` (slots `user-traits` and `user-interfaces`) and nothing in `core` needs `User` to have them when the principal is another model; a variant whose principal is not `User` needs its own model setup (that model uses `HasApiTokens` and implements `OAuthenticatable`, and `allowed-models.json` names it for the architecture rule of the tools), which that variant's layer does.
+A layer that has other principals (`lunar`, for the staff of Lunar) substitutes the policy **without a slot of `core`**: it brings its own policy class (as a file) and appends the three lines above to `.env.example`, like the login route. The default `users` policy is in the layer `users`, which also inserts Passport's `HasApiTokens` and `OAuthenticatable` into the customer `User` (slots `user-traits` and `user-interfaces`); `core` needs `User` to have none of it, so `laravel-lunar` leaves `users` out and its principal model (`Staff`, which uses `HasApiTokens` and implements `OAuthenticatable`) is named in `allowed-models.json` for the architecture rule of the tools. A layer's own service provider is registered by `core` from its list of layer providers (`inertia`, `lunar`), so no second layer inserts into the slot `providers`.
 
 ## Taking the connector into a project
 
