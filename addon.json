@@ -1,8 +1,9 @@
 {
     "name": "ai-connector",
-    "description": "The AI connector: the client's own Claude or ChatGPT reads the application and proposes changes that a person accepts (a remote MCP server with OAuth 2.1). The package esoul-cz/laravel-ai-connector serves the protocol and token layer; the addon brings the consent page, the audit log, the switches, the rate limits, the base tool, the MCP server with whoami, the connections page of the Filament admin, for laravel-cms the content tools (pages, block types, drafts, proposed revisions), the client guide, the guideline source ai-connector and, for the astro-cms root, the nginx locations of the connector.",
+    "description": "The AI connector: the client's own Claude or ChatGPT reads the application and proposes changes that a person accepts (a remote MCP server with OAuth 2.1). The package esoul-cz/laravel-ai-connector serves the protocol and token layer; the addon brings the consent page, the audit log, the switches, the rate limits, the base tool, the MCP server with whoami, the connections page (in the Filament admin, or in the signed-in application of laravel-inertia), for laravel-cms the content tools (pages, block types, drafts, proposed revisions), the client guide, the guideline source ai-connector and, for the astro-cms root, the nginx locations of the connector.",
     "variants": {
         "laravel-filament": ["core", "filament"],
+        "laravel-inertia": ["core", "inertia"],
         "laravel-inertia-filament": ["core", "filament"],
         "laravel-cms": ["core", "filament", "cms"],
         "astro-cms": ["nginx"]
@@ -10,6 +11,8 @@
     "steps": [
         "Backend (every Laravel variant): php artisan migrate (the production container runs it at start where RUN_MIGRATIONS=true); it creates the OAuth tables and the connector's audit, user-block and settings tables",
         "Backend: make the OAuth signing keys with `php artisan passport:keys`, store both in the project's vault in 1Password (app-secrets-in-1password) and set PASSPORT_PRIVATE_KEY and PASSPORT_PUBLIC_KEY in the stack's environment (\\n for line breaks); never commit them and never share them between environments; name them in the pull request's deploy notes",
+        "Backend: set AI_CONNECTOR_LOGIN_ROUTE in the stack's environment, the route name of the sign-in the assistants' people are sent to: filament.admin.auth.login (the Filament variants) or login (laravel-inertia); the layers put it in .env.example, the core config has no default, and without it the authorize step answers 401 login_required and nothing can connect",
+        "Backend (laravel-inertia): the connections page is for admins and signs in with the application's own sign-in; make the first admin on the server with `php artisan user:create --admin` (it asks for the password) and open Connected assistants in the account menu once AI_CONNECTOR_ENABLED=true",
         "Backend: AI_CONNECTOR_ENABLED stays false until the client has decided in writing (who, when) to turn the connector on in production; record the decision in the project, add the audit log (ai_connector_tool_calls, 90 days) to the client's records of processing and check that the data processing agreement has the connector clause",
         "Backend: TRUSTED_PROXIES must list the TLS proxy in front of nginx, otherwise the URLs of the discovery documents are http://; a backend under /admin of the site's domain (CMS_ADMIN_PATH_MODE=true) sets AI_CONNECTOR_PATH=admin/mcp and AI_CONNECTOR_OAUTH_PATH=admin/oauth",
         "Backend: rebuild the release image, it has the new Composer packages (laravel/mcp, laravel/passport and esoul-cz/laravel-ai-connector); the package comes through Renovate from now on",

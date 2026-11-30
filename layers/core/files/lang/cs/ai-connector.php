@@ -67,5 +67,9 @@ return [
         'switch_on' => 'Zapnout konektor',
         'switched_off' => 'Konektor je vypnutý.',
         'switched_on' => 'Konektor je zapnutý.',
+        'cancel' => 'Zrušit',
+        'confirm' => 'Potvrdit',
+        'blocked_users' => 'Zablokovaní uživatelé',
+        'actions' => 'Akce',
     ],
 ];

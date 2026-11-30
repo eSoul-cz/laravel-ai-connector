@@ -26,8 +26,22 @@ use Illuminate\Support\ServiceProvider;
  */
 final class AiConnectorServiceProvider extends ServiceProvider
 {
+    /**
+     * Providers of the layers of this addon that need one of their own (the connections page of laravel-inertia). An addon inserts
+     * one block per slot and file, and `providers` is this provider's, so a layer's provider is registered here when the layer is there.
+     */
+    private const array LAYER_PROVIDERS = [
+        AiConnectorInertiaServiceProvider::class,
+    ];
+
     public function register(): void
     {
+        foreach (self::LAYER_PROVIDERS as $provider) {
+            if (class_exists($provider)) {
+                $this->app->register($provider);
+            }
+        }
+
         $this->app->singleton(ToolCallAuditLog::class, EloquentToolCallAuditLog::class);
         $this->app->singleton(ConnectorSwitch::class, DatabaseConnectorSwitch::class);
         $this->app->singleton(ConnectorAccess::class);
