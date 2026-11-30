@@ -3,7 +3,7 @@
 The addon layer `lunar` ([ADR-0004](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0004-client-ai-connector.md),
 Decisions 3 and 4) makes the **staff of the Lunar admin panel** the people who connect an assistant, in the MCP server of
 [docs/ai-connector.md](ai-connector.md). A customer (`users`) never connects one. This layer has the `whoami` tool of `core` only; the catalogue
-tools are a later layer.
+tools are the layer `lunar-catalogue`, described in the section [The catalogue tools](#the-catalogue-tools-layer-lunar-catalogue) below (the variant has both layers).
 
 | Part | Where | What it does |
 |---|---|---|
@@ -72,6 +72,127 @@ A project that forces two-factor sign-in puts the same check in its `mayConnect(
 A project that moves the panel (another path, another panel id) changes `AI_CONNECTOR_LOGIN_ROUTE` accordingly. A project that answers the panel on one
 host only (market addresses) serves `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on that host too, and checks the `resource` of the discovery
 documents: the tokens are bound to `APP_URL` + the MCP path.
+
+## The catalogue tools (layer `lunar-catalogue`)
+
+The layer `lunar-catalogue` ([ADR-0004](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0004-client-ai-connector.md),
+Decision 3, plan slice AC10c) gives the assistant the catalogue of the shop: it reads products, collections, product types and languages, **proposes**
+texts and collections of existing products, and **creates drafts** of new ones. It never touches prices, stock, images, the status of a product, orders or
+customers. The tools are classes in `app/Infrastructure/Mcp/Tools/Catalogue` that extend `ConnectorTool` (so `ConnectorServer` offers them by itself), call
+commands and queries only, and have their commands in `tests/Support/AiConnector/allowed-commands.json`.
+
+| Tool | Effect | Input | What it does |
+|---|---|---|---|
+| `list_products` | read | `search`, `status` (`draft`/`published`), `limit`, `offset` | products that are not deleted, newest change first: id, name, status, product type, SKUs, whether a change waits |
+| `get_product` | read | `product_id` | status, product type, the texts of **every language** (`texts.<field>.<code>`), collections, variants (id and SKU only), the open pending change |
+| `list_collections` | read | `search`, `limit`, `offset` | id, name, parent, group |
+| `list_product_types` | read | none | the product types (with the text fields each has an attribute for) and the tax classes, which a draft has to name |
+| `list_languages` | read | none | the shop's languages and the default one |
+| `list_pending_changes` | read | `status` (default `pending`), `limit`, `offset` | the proposed changes with the value the assistant saw and the proposed one, who proposed them, who decided |
+| `propose_product_texts` | propose | `product_id`, `language`, `name`, `description`, `seo_title`, `seo_description` (the ones the project offers) | puts the texts of **one language** into the product's pending change |
+| `propose_product_collections` | propose | `product_id`, `collection_ids` | puts the complete list of collections into the pending change |
+| `create_product_draft` | propose | `name`, `product_type_id`, `tax_class_id`, `language`, `description`, `seo_*`, `collection_ids` | creates a **draft** product |
+
+A list is read with `limit` and `offset`: at most 50 records, and never more than the connector's `ai-connector.limits.max_records_per_call` (20 unless the
+project raises it). Unknown arguments are refused, so an assistant never believes it set a price.
+
+### Who may use it
+
+Connecting stays with the `admin` flag (the layer `lunar`). Every command and query of the catalogue asks Lunar's permission **`catalog:manage-products`**,
+on the staff member the assistant acts as, with Lunar's own gate: an administrator has every permission. The same permission lets a person apply or discard
+a proposal and open the page. So in a project that lets more staff connect (see above) a staff member without the permission still gets "not allowed" from
+every catalogue tool, and a customer is never staff (`CatalogueAccess` refuses anything that is not a Lunar `Staff` before it asks the gate). At indcom_eshop
+the permission is held by Admin, Management, Sales and Dispatch: Sales and Dispatch can approve what an administrator's assistant proposed, but cannot connect.
+
+### Pending changes: nothing changes in the shop before a person approves
+
+A change to an **existing** product is never written. `propose_product_texts` and `propose_product_collections` merge it into the product's **one open pending
+change** (`ai_connector_catalogue_changes`, model `CataloguePendingChange`):
+
+- one row per product while it is `pending` (a unique `open_product_id`); a later proposal is **merged** into it: an entry for the same field and language (or for
+  the collections) replaces the earlier one, entries for other fields and languages are kept; an entry that equals what the shop holds is nothing to propose and
+  withdraws the earlier entry of its key, and when nothing is left the change is withdrawn (status `discarded`, no decider);
+- the entries are per field and language (`name:cs`, `description:en`) and for the collections, each with **the value the assistant saw** (`from`), the
+  proposed value (`to`), who proposed it (the principal by auth provider and id, their name then, the assistant's name) and when;
+- `status` is `pending`, `applied` or `discarded`; `decided_by_provider`, `decided_by_id`, `decided_by_name` and `decided_at` say who decided and when.
+
+Staff with `catalog:manage-products` decide on the page **Pending changes** (Czech: Čekající změny) in the *Catalog* group of the Lunar panel
+(`/admin/catalogue-pending-changes`, added by `AiConnectorLunarCatalogueServiceProvider`, which `core` registers). It lists the changes (filter: status, search by
+product), shows the old and the new value per field and language in a modal, and has **Apply** and **Discard**. It is there while the connector is switched off, so
+nothing proposed is lost. The page decides nothing itself: `ApplyPendingChangeCommand` and `DiscardPendingChangeCommand` check the permission, work in a transaction
+with `lockForUpdate`, refuse a change that is not pending (`PendingChangeNotPending`, "somebody decided first") and record the decider: the pattern of indcom_eshop's
+`ParameterProposals` and `ReviewParameterProposalCommandHandler`.
+
+**The stale check.** Applying refuses an entry whose live value is no longer what the assistant saw: a person edited the name meanwhile, an import wrote it, the
+collections changed. Nothing is applied (not even the entries that are fine), the message says which field and language changed, and the page marks the
+change and disables **Apply**. The person discards it, or the assistant proposes again: a new proposal for the same field is based on what the shop holds
+now and replaces the stale entry. This is what protects an ERP's overwrites (below).
+
+**Languages.** A text proposal names its `language` (a code from `list_languages`) and defaults to the shop's default language. The write puts that one language
+into the attribute's translated text and keeps every other language and every other attribute as it is. An empty description removes that language.
+
+### Which texts: name, description, SEO
+
+`config/ai-connector-catalogue.php` says which Lunar attribute stands behind each field:
+
+| Field | Environment key | Default |
+|---|---|---|
+| `name` | `AI_CONNECTOR_CATALOGUE_NAME_ATTRIBUTE` | `name` (Lunar's installer) |
+| `description` | `AI_CONNECTOR_CATALOGUE_DESCRIPTION_ATTRIBUTE` | `description` (Lunar's installer, a rich text) |
+| `seo_title` | `AI_CONNECTOR_CATALOGUE_SEO_TITLE_ATTRIBUTE` | none |
+| `seo_description` | `AI_CONNECTOR_CATALOGUE_SEO_DESCRIPTION_ATTRIBUTE` | none |
+
+**Lunar has no SEO attributes of its own** (the installer creates `name` and `description` only; the URL, i.e. the slug, is a `lunar_urls` row), so the two SEO
+fields are off until the project has attributes for them: create them in the panel (type *Translated text*, for products), map them to the product types, and name
+their handles. A field with no handle is not in the tools' input and a proposal for it is refused. A text is written only into an attribute that the product's
+type maps and that is a translated text; one that does not depend on the language (type *Text*) is shown under `*` by `get_product` and is not proposed.
+A text is cleaned before it is stored: a name and the SEO texts have no markup; a rich text attribute keeps `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `ul`, `ol`, `li`,
+`h2` to `h4` and `a` with a `http(s)`, `mailto`, `tel` or site-relative `href`, and nothing else (no attributes, no script), because the shop prints it as HTML. Plain text with
+blank lines becomes paragraphs. Maximum lengths: 255 (name, SEO title), 500 (SEO description), 20,000 (description).
+
+### New products are drafts
+
+`create_product_draft` creates a product with status **`draft`**, which nobody in the shop sees, of the **product type and tax class the tool names**: both are required,
+`list_product_types` lists them, and nothing is guessed (an unknown id is refused with every other problem, and nothing is created). It sets the name (required), and the
+description, the SEO texts and the collections if given, in one language. It needs no approval, because it is invisible.
+
+The draft gets **one variant with the tax class, an empty SKU, no price and no stock**. Lunar's panel creates its own products the same way (a draft with one variant) and
+every page of the panel reads the variant, so a draft without one would not open. The SKU is left empty, not guessed: the panel requires one that is unique, and a person sets it
+(an ERP project's SKU comes from the ERP). A person also sets the price and stock, adds images and publishes the product in the panel: the layer's test opens the draft's pages in
+the panel. Lunar makes the product's URL (slug) from the name when the product is created.
+
+### Prices, stock and images are not here
+
+By design (ADR-0004, Decisions 3 and 10): an ERP often owns prices and stock (indcom_eshop: ABRA), a wrong price is a worse mistake than a wrong sentence, and images need the
+upload rules of Decision 10. A project that wants them adds, in its own pull request and ADR: a command that **proposes** (a new kind of entry in the pending change with the
+old and the new value, which `ApplyPendingChangeCommandHandler` writes and the stale check covers), a tool that calls it, the command in `allowed-commands.json`, and tests
+(refused on a read only connection, the stale case, nothing changed before approval). Never a tool that writes a price or stock directly.
+
+### Notes for indcom_eshop (and any project with its own Lunar setup)
+
+- **ModelManifest.** indcom replaces `Product` and `ProductVariant` with `ModelManifest::replace()`, and a `created` hook makes a settings row. The layer never names a Lunar model for
+  a query or a write: `LunarModels` returns `Product::modelClass()` and the others, so reads, the draft (`new <replacement>`, then its variant) and the apply use the replacement and
+  its hooks run. A replacement has to extend Lunar's class. A test registers one and proves it is used.
+- **ERP-owned fields.** The text tools touch texts and collections only, never SKU, stock, prices or the tax class of an existing product. A draft's variant has the tax class that
+  the tool was given and an empty SKU, which the ERP sync or a person fills: check that the sync does not overwrite or delete a variant it did not make. If the ERP also owns the
+  names or the descriptions, empty the handle of that field in `.env` and the field disappears from the tools. A value the ERP changed after the assistant read it makes the
+  proposal stale instead of being overwritten.
+- **Languages.** `attribute_data` holds a translated text per language code; the tools write the language they name and leave the others. Name the language explicitly when the shop's
+  default is not the language of the text.
+- **Product types.** indcom has several; the tool requires the id, and each type says which text fields it has. A type that does not map `seo_title` cannot get one.
+- **Two queues.** `Pending changes` (this layer, texts and collections proposed by an assistant) and `ParameterProposals` (parameters derived from product descriptions by an import) are
+  different, and both sit in the Catalog group. Staff approve each on its own page.
+- **Panel middleware.** The page is a page of the panel, not a resource: where the project's panel has `authMiddleware` or a market-address middleware (`RequireAdminMarketAddress`) that
+  names resources or pages, check that this page is let through.
+- Where the project widens who may connect, the permission `catalog:manage-products` is still what the tools check.
+
+### Tests of the layer
+
+`tests/Feature/AiConnector/Catalogue/`: the read tools; each propose tool records or merges a pending change and changes nothing live; the draft is created invisible with the named type
+and tax class and refused for unknown ids; applying writes the right language only and records the decider; discarding; a decided change is not decided again; a stale entry is refused; staff
+without the permission are refused (the commands and the page); staff who are not administrators and customers cannot call a tool; the annotations and effects; the replacement of `Product`
+in the `ModelManifest` is used. `tests/Support/AiConnector/InteractsWithLunarCatalogue.php` makes the shop (languages, attributes, product type, tax class, products, collections) and staff with and
+without the permission.
 
 ## Tests
 
