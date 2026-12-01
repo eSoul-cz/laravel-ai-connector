@@ -1,5 +1,5 @@
 {
     "name": "ai-connector",
     "description": "Rules for the code of an AI connector in a Laravel application: a remote MCP server with OAuth 2.1 through which the client's own Claude or ChatGPT reads the application and proposes changes (ADR-0004 of esoul-infrastructure).",
-    "installer": "^0.7 || ^0.8"
+    "installer": "^0.7 || ^0.8 || ^0.9"
 }
