@@ -9,6 +9,14 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-12-01: The guideline source accepts esoul-guidelines 0.9
+
+Affects: guideline source `ai-connector` (`guidelines/source.json`). The package and the addon are not touched.
+
+`installer` is `^0.7 || ^0.8 || ^0.9`: app-templates renders with esoul-guidelines 0.9.0, which changes no source format (it adds the layer `package/i18n`), and the old range stopped every variant build with the addon.
+
+Migration: none; a project keeps the installer it has.
+
 ### 2026-12-01: Fixes found while taking the addon into plemenna_kniha, and the release checklist
 
 Affects: addon `ai-connector` / layers `core` (`BlockConnectorUserCommandHandler`, `EloquentToolCallAuditLog`, the command `ai-connector:prune-audit`, the tool rule `ConnectorToolRules` and its test) and `users` (two tests); `docs/release-checklist.md`. The package is not touched.
