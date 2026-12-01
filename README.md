@@ -147,6 +147,7 @@ CI is the `Jenkinsfile`: `templateAddonPipeline(package: true, nightly: true)` r
 
 - [GLOSSARY.md](GLOSSARY.md): the connector's vocabulary.
 - [docs/adr/](docs/adr/): decisions about this repository.
+- [docs/release-checklist.md](docs/release-checklist.md): the live run against claude.ai, ChatGPT and MCP Inspector before every package minor.
 - [CHANGELOG.md](CHANGELOG.md): every change, in the app-templates format, read by the update skill.
 
 ## Licence

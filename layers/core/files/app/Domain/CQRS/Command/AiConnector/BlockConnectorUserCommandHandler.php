@@ -29,8 +29,9 @@ final readonly class BlockConnectorUserCommandHandler implements CommandHandlerI
             throw new AuthorizationException('Only an admin blocks a user.');
         }
 
-        // The principal must exist in the configured provider: an id of another provider is no one here.
-        if ($this->principals->find($command->userId) === null) {
+        // A block is only put on a principal that exists in the configured provider: an id of another provider is no one here. Lifting
+        // one needs no principal: the block of an account that was deleted since is still a row to remove.
+        if ($command->blocked && $this->principals->find($command->userId) === null) {
             throw new ModelNotFoundException("No principal {$command->userId} of the provider " . ConnectorPrincipal::provider() . '.');
         }
 

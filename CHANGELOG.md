@@ -9,6 +9,18 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-12-01: Fixes found while taking the addon into plemenna_kniha, and the release checklist
+
+Affects: addon `ai-connector` / layers `core` (`BlockConnectorUserCommandHandler`, `EloquentToolCallAuditLog`, the command `ai-connector:prune-audit`, the tool rule `ConnectorToolRules` and its test) and `users` (two tests); `docs/release-checklist.md`. The package is not touched.
+
+- Lifting the block of a principal who was deleted since works; only putting a block on needs an existing principal.
+- An audit row is written even when the name of its OAuth client cannot be read.
+- `ai-connector:prune-audit --days` takes a whole number of days of at least 1 and refuses anything else (before, `0`, a negative number or a typo silently fell back to one day or to the configured retention).
+- The architecture rule of the tools compares method names case-insensitively, as PHP calls them: `$page->Save()` is refused like `$page->save()`.
+- `docs/release-checklist.md`: the live run against claude.ai, ChatGPT and MCP Inspector before every package minor (ADR-0004 Decision 14).
+
+Migration: take the changed files of `core` with the update skill; nothing to run.
+
 ### 2026-11-30: Addon layer `lunar-catalogue`: the Lunar catalogue for the assistant, changes of products as pending changes a person approves
 
 Affects: addon `ai-connector` / the new layer `lunar-catalogue`; layers `core` (`AiConnectorServiceProvider` names the provider of the new layer in its list of layer providers) and `lunar` (the developer note `docs/ai-connector-lunar.md` and the Czech guide section now describe the catalogue tools); variant `laravel-lunar` (`core`, `filament-page`, `lunar`, `lunar-catalogue`); `addon.json` (a step for `laravel-lunar`), README, ADR-0001 (Decisions 3 and 4) and the guideline layer `ai-connector:laravel` (Drafts and revisions). The package is not touched. Other variants: no change.

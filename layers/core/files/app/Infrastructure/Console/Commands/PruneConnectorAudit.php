@@ -17,7 +17,18 @@ final class PruneConnectorAudit extends Command
     public function handle(): int
     {
         $option = $this->option('days');
-        $days = max(is_numeric($option) ? (int) $option : config()->integer('ai-connector.audit.retention_days'), 1);
+
+        // An option that is not a whole number of days (0, a negative number, a typo) is refused rather than guessed. Artisan::call()
+        // may pass an int, so the value is validated, not pattern-matched.
+        $given = filter_var($option, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($option !== null && $given === false) {
+            $this->components->error('--days must be a whole number of days, at least 1.');
+
+            return self::FAILURE;
+        }
+
+        $days = $given === false ? max(config()->integer('ai-connector.audit.retention_days'), 1) : $given;
 
         $deleted = ConnectorToolCall::query()->toBase()->where('called_at', '<', now()->subDays($days))->delete();
 

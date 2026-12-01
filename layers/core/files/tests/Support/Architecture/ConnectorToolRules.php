@@ -113,12 +113,15 @@ final class ConnectorToolRules
         $violations = [];
         $rule = 'A tool calls no function or method that writes, sends, calls out or queries; it dispatches an allowed command through CommandBus and asks through QueryBus';
 
+        // Method names are case-insensitive in PHP (`$page->Save()` writes as `$page->save()` does), so they are compared in lower case.
+        $forbiddenMethods = array_map(strtolower(...), self::FORBIDDEN_METHODS);
+
         foreach ($tools as [, $source]) {
             foreach ($source->calls as $call) {
                 $bus = $call['kind'] === 'static' && in_array($call['receiver'], self::BUSES, true);
                 $forbidden = match ($call['kind']) {
                     'function' => in_array($call['name'], self::FORBIDDEN_FUNCTIONS, true),
-                    default => ! $bus && in_array($call['name'], self::FORBIDDEN_METHODS, true),
+                    default => ! $bus && in_array(strtolower($call['name']), $forbiddenMethods, true),
                 };
 
                 if ($forbidden) {

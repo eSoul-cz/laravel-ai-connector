@@ -63,6 +63,9 @@ final class ConnectorToolRuleDetectionTest extends TestCase
     {
         yield 'an Eloquent save' => ['$page->save();', 'save()'];
         yield 'a static create' => ['Page::create([]);', 'create()'];
+        yield 'a save in mixed case' => ['$page->Save();', 'Save()'];
+        yield 'a static create in upper case' => ['Page::CREATE([]);', 'CREATE()'];
+        yield 'a raw where in mixed case' => ['$query->WhereRaw("1 = 1");', 'WhereRaw()'];
         yield 'an update' => ['$page->update(["a" => 1]);', 'update()'];
         yield 'a delete' => ['$page->delete();', 'delete()'];
         yield 'a force fill' => ['$page->forceFill([]);', 'forceFill()'];

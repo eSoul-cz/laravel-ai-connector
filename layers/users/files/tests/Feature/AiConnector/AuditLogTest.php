@@ -194,6 +194,21 @@ final class AuditLogTest extends TestCase
         $this->assertModelMissing($row);
     }
 
+    public function test_a_retention_that_is_not_a_whole_number_of_days_deletes_nothing(): void
+    {
+        $row = ConnectorToolCall::query()->create($this->row(now()->subDays(10)));
+        $failures = [];
+
+        foreach (['0', '-3', 'abc', '', '1.5'] as $days) {
+            if (Artisan::call('ai-connector:prune-audit', ['--days' => $days]) !== 1) {
+                $failures[] = $days;
+            }
+        }
+
+        self::assertSame([], $failures, 'These values must be refused.');
+        $this->assertModelExists($row);
+    }
+
     public function test_the_pruning_is_scheduled_daily(): void
     {
         $commands = collect(app(Schedule::class)->events())->map(static fn ($event): string => (string) $event->command);

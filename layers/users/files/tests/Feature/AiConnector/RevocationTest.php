@@ -154,6 +154,17 @@ final class RevocationTest extends TestCase
         ]))->assertForbidden();
     }
 
+    public function test_the_block_of_a_user_who_was_deleted_since_can_still_be_lifted(): void
+    {
+        $user = $this->admin();
+        CommandBus::dispatch(new BlockConnectorUserCommand(null, $user->id, true));
+        $user->delete();
+
+        CommandBus::dispatch(new BlockConnectorUserCommand(null, $user->id, false));
+
+        $this->assertDatabaseCount('ai_connector_user_blocks', 0);
+    }
+
     public function test_blocking_an_unknown_user_by_email_fails_the_command(): void
     {
         self::assertSame(1, Artisan::call('ai-connector:block-user', ['email' => 'nobody@example.com']));
