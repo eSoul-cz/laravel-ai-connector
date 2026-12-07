@@ -44,9 +44,9 @@ locations of a CMS site). Its layers, per variant:
 - `inertia-kit` and `inertia-tailwind` are the Vue page `resources/js/pages/ai-connector/ConnectedAssistants.vue`, its vitest test and the
   entry in the account menu (slot `user-menu`), one per styling addon of app-templates (ADR-0009). The builder applies the one whose
   `whenAddon` in its `layer.json` is an addon the project has (it needs the builder of app-templates#15) and lists the other as skipped:
-  `inertia-kit` for `design-system`, written on the kit components through the project's `@/design-system` (no classes, no styles);
+  `inertia-kit` for `design-system`, written on the components of the design system through the project's `@/design-system` (no classes, no styles);
   `inertia-tailwind` for `tailwind-shadcn`, written with Tailwind classes. A project that takes the other styling addon later has to
-  migrate the page by hand (the how-to of the styling addon) and run `addon:apply` again. The entry of the kit's menu is an element of the
+  migrate the page by hand (the how-to of the styling addon) and run `addon:apply` again. The entry of the design system's menu is an element of the
   `entries` list of the design-system's `UserMenu.vue` and reads the shared prop `aiConnector` from `page` (`usePage()`), which that file defines.
 
 ### Who the principal is

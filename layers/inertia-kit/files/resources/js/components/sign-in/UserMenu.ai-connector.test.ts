@@ -19,7 +19,7 @@ afterEach(() => {
 const user = { id: 1, name: 'Eva Nováková', email: 'eva@example.com', is_admin: true };
 const entry = { label: 'Connected assistants', url: '/connected-assistants' };
 
-/** Opens the account menu the way the menu button pattern says (Enter on the button); the kit's menu renders its items into the body. */
+/** Opens the account menu the way the menu button pattern says (Enter on the button); the design system's menu renders its items into the body. */
 async function openMenu(container: HTMLElement): Promise<string[]> {
     container
         .querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')
