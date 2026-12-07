@@ -3,7 +3,7 @@
     "description": "The AI connector: the client's own Claude or ChatGPT reads the application and proposes changes that a person accepts (a remote MCP server with OAuth 2.1). The package esoul-cz/laravel-ai-connector serves the protocol and token layer; the addon brings the consent page, the audit log, the switches, the rate limits, the base tool, the MCP server with whoami, the connections page (in the Filament admin, in Lunar's admin panel for laravel-lunar, whose principals are the Lunar staff and never the customers, or in the signed-in application of laravel-inertia), for laravel-cms the content tools (pages, block types, drafts, proposed revisions), for laravel-lunar the catalogue tools (products, collections, languages; texts and collections as pending changes a person applies in the Lunar panel, new products as drafts), the client guide, the guideline source ai-connector and, for the astro-cms root, the nginx locations of the connector.",
     "variants": {
         "laravel-filament": ["core", "users", "filament-page", "filament"],
-        "laravel-inertia": ["core", "users", "inertia"],
+        "laravel-inertia": ["core", "users", "inertia", "inertia-kit", "inertia-tailwind"],
         "laravel-inertia-filament": ["core", "users", "filament-page", "filament"],
         "laravel-cms": ["core", "users", "filament-page", "filament", "cms"],
         "laravel-lunar": ["core", "filament-page", "lunar", "lunar-catalogue"],
