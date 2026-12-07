@@ -1,0 +1,4 @@
+{
+    "description": "The Vue page 'Connected assistants' (resources/js/pages/ai-connector/ConnectedAssistants.vue) with its vitest test and the entry in the account menu (slot user-menu) for a laravel-inertia project that has the styling addon design-system: composed only from the kit components through the project's @/design-system entry (AppStack, AppCluster, AppCard, AppButton, AppAlert, AppDialog, AppCheckbox), no classes and no styles. Applied only with that addon (whenAddon); a project with tailwind-shadcn gets inertia-tailwind. The controller, routes and PHP tests are in the layer inertia.",
+    "whenAddon": "design-system"
+}
