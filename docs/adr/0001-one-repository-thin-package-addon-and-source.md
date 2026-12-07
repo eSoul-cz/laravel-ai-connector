@@ -100,8 +100,11 @@ Where the pieces live:
      file once and inserts one block per slot, and the two layers always go together).
    - `inertia`, for `laravel-inertia`: the same connections page as an Inertia page (list, revoke, revoke for everybody, block and
      unblock, the global switch), with its controller, middleware and routes, an entry in the account menu and its own provider
-     (amended 2026-11-30, see Decision 4). It uses the slots `routes` and `user-menu`; `core` registers its provider, because
-     an addon inserts one block per slot and file and `providers` is `core`'s.
+     (amended 2026-11-30, see Decision 4). It uses the slot `routes`; `core` registers its provider, because
+     an addon inserts one block per slot and file and `providers` is `core`'s. *Amended 2026-12-07:* the Vue page, its test and the
+     account menu entry (slot `user-menu`) moved into two layers that wait for a styling addon of app-templates (`whenAddon` in
+     the `layer.json`): `inertia-kit` for `design-system`, `inertia-tailwind` for `tailwind-shadcn` (ADR-0009). `inertia` keeps the
+     backend, so the variant lists `inertia`, `inertia-kit` and `inertia-tailwind` and the project gets one of the two pages.
    - `cms`, for `laravel-cms`: the content tools, as files in `app/Infrastructure/Mcp/Tools/Cms`. `ConnectorServer` offers every
      tool class of `app/Infrastructure/Mcp/Tools` by itself (the directory the architecture test reads), because a second layer
      may not insert into the `providers` slot that `core` uses. The layer adds its part of the client guide in the slot

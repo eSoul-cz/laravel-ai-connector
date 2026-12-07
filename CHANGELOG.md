@@ -21,6 +21,14 @@ Affects: addon `ai-connector` / layers `cms` (`CmsTool`, `RestoreRevisionTool`, 
 
 Migration: take the changed files of the two layers with the `esoul-project-update` skill. The layer `cms` now needs app-templates with the `Message` catalogue (88ff178, `App\Domain\Cms\Message` and `App\Infrastructure\Localization\MessageText`); take that template update first.
 
+### 2026-12-07: The Inertia page follows the project's styling addon: layers `inertia-kit` and `inertia-tailwind`
+
+Affects: addon `ai-connector` / layers `inertia` (now only the backend: controller, middleware, routes, provider, PHP tests, `.env.example`), the new `inertia-kit` (`whenAddon: design-system`) and `inertia-tailwind` (`whenAddon: tailwind-shadcn`); variant `laravel-inertia` (`core`, `users`, `inertia`, `inertia-kit`, `inertia-tailwind`); `addon.json`, README, ADR-0001 (Decision 3). The package is not touched. Other variants: no change.
+
+app-templates made the styling system an addon (the kit `design-system` is the default, `tailwind-shadcn` the earlier Tailwind baseline), and the Tailwind page and account menu entry broke on a project with the kit. The Vue page `ConnectedAssistants.vue`, its vitest test and the `user-menu` insert moved out of `inertia`: `inertia-tailwind` has them unchanged, `inertia-kit` has the page composed only from the kit components through `@/design-system` (`AppStack`, `AppCluster`, `AppCard`, `AppButton`, `AppAlert`, `AppDialog`, `AppCheckbox`; the connections are cards, the confirmation is the kit's dialog, no classes or styles) and an entry `{ id, label, run }` in the `entries` list of the kit's account menu. Each layer's `layer.json` has `whenAddon`, so the builder of app-templates applies the one that matches the addons of the build or of the project's `.esoul/template.json` and lists the other as skipped. It needs app-templates#15 (`whenAddon`); an older builder would apply both pages and fail.
+
+Migration: a project with `tailwind-shadcn`: none, the files are the ones it has (the layer is renamed; `addon:apply` again changes nothing). A project with `design-system` that took the earlier `inertia` has the Tailwind page and a `<Link>` block between `@esoul-addon ai-connector` markers in `UserMenu.vue`, which do not build: delete the block, delete the page and its test, and run `bin/templates addon:apply` for `ai-connector`, which writes the kit page and entry. The kit entry reads `page` (`usePage()`) in `UserMenu.vue`, which the design-system addon's file defines.
+
 ### 2026-12-01: The guideline source accepts esoul-guidelines 0.9
 
 Affects: guideline source `ai-connector` (`guidelines/source.json`). The package and the addon are not touched.

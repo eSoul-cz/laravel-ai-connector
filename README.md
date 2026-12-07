@@ -23,7 +23,7 @@ locations of a CMS site). Its layers, per variant:
 |---|---|---|---|
 | `laravel-filament`, `laravel-inertia-filament` | `core`, `users`, `filament-page`, `filament` | A Filament page of the admin panel | `filament.admin.auth.login` |
 | `laravel-cms` | `core`, `users`, `filament-page`, `filament`, `cms` | The same, and the content tools | `filament.admin.auth.login` |
-| `laravel-inertia` | `core`, `users`, `inertia` | A Vue page (`/connected-assistants`) with an entry in the account menu, for who may use the connector (admins by default) | `login` (the sign-in of `laravel/auth-inertia`) |
+| `laravel-inertia` | `core`, `users`, `inertia`, and `inertia-kit` or `inertia-tailwind` (by the project's styling addon) | A Vue page (`/connected-assistants`) with an entry in the account menu, for who may use the connector (admins by default) | `login` (the sign-in of `laravel/auth-inertia`) |
 | `laravel-lunar` | `core`, `filament-page`, `lunar`, `lunar-catalogue` | The same Filament page, in Lunar's panel (`/admin/connected-assistants`); the principals are the **Lunar staff** (guard `staff`, administrators by the `admin` flag), never the customers, who get no tokens; and the catalogue tools, with the page "Pending changes" (`/admin/catalogue-pending-changes`) for staff with `catalog:manage-products` | `filament.lunar.auth.login` |
 | `astro-cms` | `nginx` | none (the backend is the `laravel-cms` project) | none |
 
@@ -38,9 +38,16 @@ locations of a CMS site). Its layers, per variant:
   person lists and disconnects their own assistants; an admin sees everybody's, disconnects an assistant for every user, blocks a user
   from a connection row, unblocks any blocked user (also one with no connection left) and switches the whole connector off and on. The
   Inertia page also blocks a user who has not connected yet.
-- `inertia` needs the sign-in of `laravel-inertia` (`users.is_admin`, the `login` route, the account menu with the slot `user-menu`)
-  and takes the slots `routes` and `user-menu`. Its provider is registered by `core`'s, because an addon may insert one block per slot
-  and `providers` is `core`'s.
+- `inertia` needs the sign-in of `laravel-inertia` (`users.is_admin`, the `login` route) and takes the slot `routes`. It is the part every
+  styling system shares: the controller, middleware, routes and PHP tests. Its provider is registered by `core`'s, because an addon may
+  insert one block per slot and `providers` is `core`'s.
+- `inertia-kit` and `inertia-tailwind` are the Vue page `resources/js/pages/ai-connector/ConnectedAssistants.vue`, its vitest test and the
+  entry in the account menu (slot `user-menu`), one per styling addon of app-templates (ADR-0009). The builder applies the one whose
+  `whenAddon` in its `layer.json` is an addon the project has (it needs the builder of app-templates#15) and lists the other as skipped:
+  `inertia-kit` for `design-system`, written on the kit components through the project's `@/design-system` (no classes, no styles);
+  `inertia-tailwind` for `tailwind-shadcn`, written with Tailwind classes. A project that takes the other styling addon later has to
+  migrate the page by hand (the how-to of the styling addon) and run `addon:apply` again. The entry of the kit's menu is an element of the
+  `entries` list of the design-system's `UserMenu.vue` and reads the shared prop `aiConnector` from `page` (`usePage()`), which that file defines.
 
 ### Who the principal is
 
