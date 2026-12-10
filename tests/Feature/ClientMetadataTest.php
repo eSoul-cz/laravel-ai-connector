@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
-use stdClass;
 
 final class ClientMetadataTest extends TestCase
 {
@@ -229,8 +228,9 @@ final class ClientMetadataTest extends TestCase
     }
 
     public function test_a_client_that_was_valid_stays_valid_for_its_stored_data_during_an_outage(): void {
-        $network = new stdClass();
-        $network->down = false;
+        $network = new class {
+            public bool $down = false;
+        };
         Http::fake(function () use ($network) {
             if ($network->down) {
                 throw new ConnectionException('down');
@@ -263,8 +263,9 @@ final class ClientMetadataTest extends TestCase
     }
 
     public function test_a_server_error_is_an_outage_and_any_other_error_is_a_refusal(): void {
-        $host = new stdClass();
-        $host->status = 200;
+        $host = new class {
+            public int $status = 200;
+        };
         Http::fake(function () use ($host) {
             return $host->status === 200 ? Http::response($this->document()) : Http::response('', $host->status);
         });
