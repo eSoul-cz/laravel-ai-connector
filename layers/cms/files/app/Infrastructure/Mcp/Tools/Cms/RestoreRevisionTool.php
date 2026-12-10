@@ -56,7 +56,7 @@ final class RestoreRevisionTool extends CmsTool
         } catch (InvalidPageContent $invalid) {
             return $this->refusedContent($invalid);
         } catch (PageRevisionNotRestorable $blocked) {
-            return Response::error('Nothing was saved. ' . $blocked->getMessage());
+            return Response::error('Nothing was saved. ' . $this->problemText($blocked->problem));
         }
 
         $this->touched('page', $saved->pageId);

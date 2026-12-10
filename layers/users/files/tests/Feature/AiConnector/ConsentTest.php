@@ -66,10 +66,10 @@ final class ConsentTest extends TestCase
         $url = $this->authorizeUrl($this->registerClient());
 
         app()->setLocale('cs');
-        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Jen číst')->assertSee('Číst a navrhovat změny')->assertSee('Povolit')->assertSee('Zrušit');
+        $this->withSession(['locale' => 'cs_CZ'])->actingAs($admin)->get($url)->assertOk()->assertSee('Jen číst')->assertSee('Číst a navrhovat změny')->assertSee('Povolit')->assertSee('Zrušit');
 
         app()->setLocale('en');
-        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Read only')->assertSee('Read and propose changes')->assertSee('Allow')->assertSee('Cancel');
+        $this->withSession(['locale' => 'en_US'])->actingAs($admin)->get($url)->assertOk()->assertSee('Read only')->assertSee('Read and propose changes')->assertSee('Allow')->assertSee('Cancel');
     }
 
     public function test_a_client_that_asked_for_reading_only_is_not_offered_more(): void

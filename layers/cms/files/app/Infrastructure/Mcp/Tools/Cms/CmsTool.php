@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Infrastructure\Mcp\Tools\Cms;
 
 use App\Domain\Cms\InvalidPageContent;
+use App\Domain\Cms\Message;
 use App\Domain\CQRS\Query\Cms\ListBlockTypesQuery;
+use App\Infrastructure\Localization\MessageText;
 use App\Infrastructure\Mcp\Tools\ConnectorTool;
 use App\Infrastructure\Models\User;
 use DateTimeInterface;
@@ -13,6 +15,7 @@ use ESoul\LaravelAiConnector\AiConnector;
 use ESoul\LaravelAiConnector\Registration\ClientStore;
 use Esoul\LaravelCqrs\Facades\QueryBus;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\App;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use LogicException;
@@ -82,7 +85,23 @@ abstract class CmsTool extends ConnectorTool
     /** The content was refused by the block catalogue or the page's rules: every problem, so the assistant can fix them all at once. */
     protected function refusedContent(InvalidPageContent $invalid): Response
     {
-        return Response::error("Nothing was saved. The content is not valid:\n- " . implode("\n- ", $invalid->problems));
+        return Response::error("Nothing was saved. The content is not valid:\n- " . implode("\n- ", array_map($this->problemText(...), $invalid->problems)));
+    }
+
+    /**
+     * The copy of a problem or a refusal the domain names by key. The assistant reads every word of a tool's answer and the tools
+     * speak English, so it is rendered in English, not in the language of the application (which may be the client's own).
+     */
+    protected function problemText(Message $problem): string
+    {
+        $locale = App::getLocale();
+        App::setLocale('en');
+
+        try {
+            return MessageText::render($problem);
+        } finally {
+            App::setLocale($locale);
+        }
     }
 
     /**

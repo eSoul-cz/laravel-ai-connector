@@ -16,6 +16,7 @@ use App\Infrastructure\Models\PageRevision;
 use App\Infrastructure\Models\User;
 use Esoul\LaravelCqrs\Facades\CommandBus;
 use Tests\Support\PageFixtures;
+use Tests\Support\Sites;
 
 /** create_draft_page, propose_page_revision and restore_revision: what they write, what they never write, and what an assistant is told when the content is refused. */
 final class WriteToolsTest extends CmsToolTestCase
@@ -28,6 +29,7 @@ final class WriteToolsTest extends CmsToolTestCase
     public function test_create_draft_page_makes_an_unpublished_page_written_by_the_assistant(): void
     {
         $admin = $this->connect(ConnectorLevel::Propose, 'Claude Desktop');
+        Sites::main();
 
         $result = $this->structured($this->callConnectorTool('create_draft_page', [
             'title' => 'Services',
@@ -38,9 +40,9 @@ final class WriteToolsTest extends CmsToolTestCase
 
         $page = Page::query()->findOrFail($result['page_id']);
         self::assertFalse($page->is_published);
-        self::assertFalse($page->is_home);
+        self::assertFalse($page->isHomeOfASite());
         self::assertFalse($page->noindex);
-        self::assertSame(0, $page->sort);
+        self::assertSame(0, $page->sites->sole()->pivot->sort);
         self::assertSame('Services', $page->title);
         self::assertSame('What we do', $page->description);
         self::assertSame(self::BLOCKS, $page->blocks);
@@ -276,5 +278,20 @@ final class WriteToolsTest extends CmsToolTestCase
 
         self::assertStringContainsString('slug of a published page', $message);
         self::assertSame(0, PageRevision::query()->where('status', 'pending')->count());
+    }
+
+    public function test_a_refusal_is_in_english_whatever_the_language_of_the_application(): void
+    {
+        $this->connect();
+        $page = PageFixtures::page('about', 'About');
+        $first = PageRevision::query()->where('page_id', $page->id)->firstOrFail();
+        PageRevision::query()->whereKey($first->id)->update(['slug' => 'old-address']);
+
+        $this->beforeApplicationDestroyed(static fn () => app()->setLocale(config('app.locale')));
+        app()->setLocale('cs');
+
+        self::assertStringContainsString('slug of a published page', $this->refusal($this->callConnectorTool('restore_revision', ['revision_id' => $first->id])));
+        self::assertStringContainsString('slug of a published page', $this->refusal($this->callConnectorTool('propose_page_revision', ['page_id' => $page->id, 'slug' => 'about-us'])));
+        self::assertSame('cs', app()->getLocale(), 'the language of the application is restored after the tool rendered its answer');
     }
 }

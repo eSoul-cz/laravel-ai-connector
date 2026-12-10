@@ -15,6 +15,7 @@ use Esoul\LaravelCqrs\Facades\QueryBus;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PageFixtures;
+use Tests\Support\Sites;
 
 /** Who may call the content tools, which tools exist and what they promise the assistant. */
 final class AccessTest extends CmsToolTestCase
@@ -125,12 +126,12 @@ final class AccessTest extends CmsToolTestCase
         $this->connect();
         $page = PageFixtures::page('about', 'About');
         $this->travelTo('2026-11-29 08:00:00');
-        $before = json_encode(QueryBus::execute(new ExportContentQuery())->payload, JSON_THROW_ON_ERROR);
+        $before = json_encode(QueryBus::execute(new ExportContentQuery(Sites::main()->id))->payload, JSON_THROW_ON_ERROR);
 
         $this->structured($this->callConnectorTool('propose_page_revision', ['page_id' => $page->id, 'title' => 'Proposed title', 'blocks' => [['type' => 'text', 'data' => ['body' => 'Proposed body']]]]));
         $this->structured($this->callConnectorTool('create_draft_page', ['title' => 'Draft title', 'slug' => 'draft', 'blocks' => [['type' => 'text', 'data' => ['body' => 'Draft body']]]]));
 
-        $after = json_encode(QueryBus::execute(new ExportContentQuery())->payload, JSON_THROW_ON_ERROR);
+        $after = json_encode(QueryBus::execute(new ExportContentQuery(Sites::main()->id))->payload, JSON_THROW_ON_ERROR);
 
         self::assertSame($before, $after);
         self::assertStringNotContainsString('Proposed', $after);

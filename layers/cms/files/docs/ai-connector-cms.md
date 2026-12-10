@@ -26,6 +26,11 @@ assistant without a change of the tools.
 **Personal data.** The tools return page content and the names of the users who proposed a change ("<user> via <assistant>"), nothing
 else about a user and nothing from the forms. A project that changes this records it in its own ADR (ADR-0004, Decision 11).
 
+**Language of the answers.** The tools answer in English. The domain names its problems and refusals by catalogue key (`Message`), and
+`CmsTool::problemText()` renders them in English whatever the language of the application, so the assistant reads one language in a
+whole answer. A tool that catches a refusal of the content layer renders its `Message` with `problemText()`, never `getMessage()`
+(that is JSON for the logs).
+
 **Adding a tool.** Add a class to `app/Infrastructure/Mcp/Tools/Cms` that extends `CmsTool`, declares its effect and has a static
 `Description`; name the command it dispatches in `tests/Support/AiConnector/allowed-commands.json` in the same pull request, and write
 its tests in `tests/Feature/AiConnector/Cms` (refused on a read only connection when it proposes, the happy path, the problems that
