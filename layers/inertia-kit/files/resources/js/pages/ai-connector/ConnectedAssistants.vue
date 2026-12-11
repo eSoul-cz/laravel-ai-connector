@@ -12,7 +12,7 @@ import {
     unblock,
 } from '@/actions/App/Infrastructure/Http/Controllers/AiConnector/ConnectedAssistantsController';
 import { useTranslations } from '@/composables/useTranslations';
-import { AppAlert, AppButton, AppCard, AppCheckbox, AppCluster, AppDialog, AppStack } from '@/design-system';
+import { AppAlert, AppButton, AppCard, AppCheckbox, AppDialog } from '@/design-system';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout.vue';
 
 interface Connection {
@@ -109,19 +109,19 @@ function showEverybody(checked: boolean): void {
 <template>
     <Head :title="t('ai-connector.page.title')" />
 
-    <AppStack>
-        <AppCluster align="start" justify="between">
-            <AppStack gap="2xs">
+    <div class="app-stack">
+        <div class="app-cluster" data-align="start" data-justify="between">
+            <div class="app-stack" data-gap="2xs">
                 <h1>{{ t('ai-connector.page.title') }}</h1>
                 <p>{{ t('ai-connector.page.description') }}</p>
-            </AppStack>
+            </div>
             <template v-if="isAdmin">
                 <AppButton v-if="connectorOn" variant="danger" data-action="switch-off" @click="pending = { action: 'switchOff' }">
                     {{ t('ai-connector.page.switch_off') }}
                 </AppButton>
                 <AppButton v-else variant="secondary" data-action="switch-on" @click="turnOn">{{ t('ai-connector.page.switch_on') }}</AppButton>
             </template>
-        </AppCluster>
+        </div>
 
         <AppAlert :tone="connectorOn ? 'success' : 'warning'" data-testid="connector-state">
             {{ t(connectorOn ? 'ai-connector.page.state_on' : 'ai-connector.page.state_off') }}
@@ -139,10 +139,10 @@ function showEverybody(checked: boolean): void {
         >
             <p>{{ t(`ai-connector.page.${descriptionKey(pending)}`) }}</p>
             <template #footer>
-                <AppCluster justify="end">
+                <div class="app-cluster" data-justify="end">
                     <AppButton variant="secondary" data-testid="cancel" @click="pending = null">{{ t('ai-connector.page.cancel') }}</AppButton>
                     <AppButton variant="danger" data-testid="confirm" @click="confirm">{{ t('ai-connector.page.confirm') }}</AppButton>
-                </AppCluster>
+                </div>
             </template>
         </AppDialog>
 
@@ -163,7 +163,7 @@ function showEverybody(checked: boolean): void {
             <p>{{ t('ai-connector.page.empty_description', { url: connectorUrl }) }}</p>
         </AppCard>
 
-        <AppStack v-else as="ul" role="list" :aria-label="t('ai-connector.page.title')">
+        <ul v-else class="app-stack" :aria-label="t('ai-connector.page.title')">
             <AppCard v-for="connection in connections" :key="connection.key" as="li" data-testid="connection">
                 <template #heading>
                     <h2>{{ connection.clientName }}</h2>
@@ -187,7 +187,7 @@ function showEverybody(checked: boolean): void {
                 </dl>
 
                 <template #footer>
-                    <AppCluster>
+                    <div class="app-cluster">
                         <AppButton variant="danger" size="s" data-action="revoke" @click="pending = { action: 'revoke', connection }">
                             {{ t('ai-connector.page.revoke') }}
                         </AppButton>
@@ -204,16 +204,16 @@ function showEverybody(checked: boolean): void {
                                 {{ t(connection.blocked ? 'ai-connector.page.unblock_user' : 'ai-connector.page.block_user') }}
                             </AppButton>
                         </template>
-                    </AppCluster>
+                    </div>
                 </template>
             </AppCard>
-        </AppStack>
+        </ul>
 
         <AppCard v-if="isAdmin && blockableUsers.length > 0" data-testid="block-user">
             <template #heading>
                 <h2>{{ t('ai-connector.page.block_a_user') }}</h2>
             </template>
-            <AppCluster>
+            <div class="app-cluster">
                 <label for="user-to-block">{{ t('ai-connector.page.user') }}</label>
                 <select id="user-to-block" v-model="userToBlock">
                     <option value="">{{ t('ai-connector.page.choose_user') }}</option>
@@ -222,23 +222,23 @@ function showEverybody(checked: boolean): void {
                 <AppButton variant="secondary" size="s" :disabled="userToBlock === ''" data-action="block-chosen" @click="blockChosen">
                     {{ t('ai-connector.page.block_user') }}
                 </AppButton>
-            </AppCluster>
+            </div>
         </AppCard>
 
         <AppCard v-if="isAdmin && blockedUsers.length > 0" data-testid="blocked-users">
             <template #heading>
                 <h2>{{ t('ai-connector.page.blocked_users') }}</h2>
             </template>
-            <AppStack as="ul" role="list" gap="xs">
+            <ul class="app-stack" data-gap="xs">
                 <li v-for="blocked in blockedUsers" :key="blocked.id">
-                    <AppCluster justify="between">
+                    <div class="app-cluster" data-justify="between">
                         {{ blocked.name }}
                         <AppButton variant="secondary" size="s" data-action="unblock" @click="toggleBlock(blocked.id, true)">
                             {{ t('ai-connector.page.unblock_user') }}
                         </AppButton>
-                    </AppCluster>
+                    </div>
                 </li>
-            </AppStack>
+            </ul>
         </AppCard>
-    </AppStack>
+    </div>
 </template>
