@@ -1,0 +1,4 @@
+{
+    "description": "The Vue page 'Connected assistants' (resources/js/pages/ai-connector/ConnectedAssistants.vue) with its vitest test and the entry in the account menu (slot user-menu) for a laravel-inertia project that has the styling addon tailwind-shadcn: Tailwind classes and the project's StatusMessage. Applied only with that addon (whenAddon); a project with design-system gets inertia-kit. The controller, routes and PHP tests are in the layer inertia.",
+    "whenAddon": "tailwind-shadcn"
+}
