@@ -9,6 +9,10 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-12-11: The guideline source accepts esoul-guidelines 0.10
+
+Affects: guideline source `ai-connector` (`guidelines/source.json`: `installer` is `^0.7 || ^0.8 || ^0.9 || ^0.10`). The package and the addon are not touched. Without it a variant build with an installer 0.10 stops at the range.
+
 ### 2026-12-10: The content tools render the domain's problems from the text catalog
 
 app-templates 88ff178 (`laravel/cms`: "Move the admin, its problems and the form answers into the text catalog") made the problems and refusals of the content layer copy by key: `InvalidPageContent::$problems` is a `list<Message>`, `PageRevisionNotRestorable` carries a `Message $problem` and its `getMessage()` is JSON for the logs. The tools treated them as strings, so PHPStan failed on the variant `laravel-cms` (`implode` of `Message`s) and `restore_revision` would have told the assistant a JSON text. `CmsTool::problemText()` renders a `Message` with `MessageText` in English whatever the language of the application, the language of every other answer of the tools, and puts the language back afterwards; `CmsTool::refusedContent()` and `RestoreRevisionTool` use it. The tests follow the multi-site content (the home page and `sort` are properties of a site, `ExportContentQuery` takes the site) and run one refusal with a Czech application. The consent test of the layer `users` names the visitor's locale in the session, since `SetLocale` of the app-templates answers in the stored or the default locale and no longer in the one the test sets.
