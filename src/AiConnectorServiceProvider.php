@@ -46,6 +46,11 @@ final class AiConnectorServiceProvider extends ServiceProvider
             Passport::ignoreRoutes();
         }
 
+        // The package offers no device grant and creates no oauth_device_codes table, yet Passport 13 turns the grant on
+        // by default: its routes, and the scheduled passport:purge would fail on the missing table. Set before Passport
+        // boots, whether the connector is enabled or not; an application that wants the grant turns it on again later.
+        Passport::$deviceCodeGrantEnabled = false;
+
         $this->registerGuardConfiguration();
         $this->registerServices();
     }
