@@ -9,6 +9,14 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2026-12-25: The package turns off Passport's device grant, so the scheduled `passport:purge` passes
+
+Affects: the package (`AiConnectorServiceProvider::register()`, new `PassportDeviceGrantTest`). The addon and the guideline source are not touched.
+
+Passport 13 enables its device authorization grant by default, but the package's migrations create no `oauth_device_codes` table, so the daily `passport:purge` the package schedules failed on the missing table wherever the scheduler ran, also with `AI_CONNECTOR_ENABLED=false`, and Passport's own routes (`AI_CONNECTOR_KEEP_PASSPORT_ROUTES=true`) offered a device grant the connector never reviewed. The provider now sets `Passport::$deviceCodeGrantEnabled = false` in `register()`, before Passport registers its routes and grants, whether the connector is enabled or not. The connector's own server, discovery metadata and README already offered no device grant.
+
+Migration: none; a project that worked around the failing purge can drop the workaround after updating to the release. An application that wants Passport's device grant for itself sets `Passport::$deviceCodeGrantEnabled = true` in the `register()` of one of its own service providers, which run after the package's, and creates the `oauth_device_codes` table.
+
 ### 2026-12-11: The guideline source accepts esoul-guidelines 0.10
 
 Affects: guideline source `ai-connector` (`guidelines/source.json`: `installer` is `^0.7 || ^0.8 || ^0.9 || ^0.10`). The package and the addon are not touched. Without it a variant build with an installer 0.10 stops at the range.
