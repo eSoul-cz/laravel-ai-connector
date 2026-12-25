@@ -9,6 +9,10 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-25
+
+A patch of the package: the provider turns off Passport's device authorization grant, so the scheduled `passport:purge` no longer fails on the `oauth_device_codes` table the package does not create, also with the connector switched off. The live check against Claude and ChatGPT still gates `0.2.0`.
+
 ### 2026-12-25: The package turns off Passport's device grant, so the scheduled `passport:purge` passes
 
 Affects: the package (`AiConnectorServiceProvider::register()`, new `PassportDeviceGrantTest`). The addon and the guideline source are not touched.

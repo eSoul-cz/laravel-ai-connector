@@ -6,7 +6,7 @@ publishing stays a human action. The decision is
 [ADR-0004](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0004-client-ai-connector.md) of
 esoul-infrastructure; how this repository is split is [ADR-0001](docs/adr/0001-one-repository-thin-package-addon-and-source.md).
 
-Status: package released (latest `0.1.1`, ADR-0001 Decision 5); not yet tried live with Claude or ChatGPT, which gates `0.2.0`. Declared variants: `laravel-cms`, `laravel-filament`, `laravel-inertia-filament`, `laravel-inertia`, `laravel-lunar` and `astro-cms`. The addon's `cms` layer (the content tools of `laravel-cms`: list and read pages, block types, drafts, proposed revisions, restore) builds on the revisions, drafts and block catalogue of the `laravel/cms` template layer (app-templates#10).
+Status: package released (latest `0.1.2`, ADR-0001 Decision 5); not yet tried live with Claude or ChatGPT, which gates `0.2.0`. Declared variants: `laravel-cms`, `laravel-filament`, `laravel-inertia-filament`, `laravel-inertia`, `laravel-lunar` and `astro-cms`. The addon's `cms` layer (the content tools of `laravel-cms`: list and read pages, block types, drafts, proposed revisions, restore) builds on the revisions, drafts and block catalogue of the `laravel/cms` template layer (app-templates#10).
 
 ## What this repository is
 
@@ -102,7 +102,7 @@ A template project takes the connector with `bin/templates addon:apply` and gets
 9. Set `TRUSTED_PROXIES` so that the URLs of the discovery documents are `https://`, and let `/mcp`, `/oauth/` and `/.well-known/oauth-*` reach the application at the host the assistants call. With a path (`ai-connector.path`, `ai-connector.oauth_path`) the RFC 9728 URL carries it. An application served under a prefix (`APP_URL=https://host/backend`) advertises `https://host/.well-known/oauth-protected-resource/backend/mcp`: the well-known segment follows the host, and the prefix appears once, in the resource's path; let the proxy pass that URL to the application.
 10. The package schedules `passport:purge` and `ai-connector:prune-clients` daily (`ai-connector.schedule`).
 
-Passport's own routes are switched off by default, so the application has no second OAuth surface. An application that serves Passport's routes for its own API sets `ai-connector.keep_passport_routes` and gives `ai-connector.oauth_path` another prefix; two servers on one prefix is refused at boot.
+Passport's own routes are switched off by default, so the application has no second OAuth surface. An application that serves Passport's routes for its own API sets `ai-connector.keep_passport_routes` and gives `ai-connector.oauth_path` another prefix; two servers on one prefix is refused at boot. Passport's device authorization grant stays off either way: the package creates no `oauth_device_codes` table, and an application that wants the grant turns it on in one of its own providers (CHANGELOG, 0.1.2).
 
 What the template addon adds on top, and that a manual install has to build itself if it wants it: the consent page, an audit log without arguments, the switches and revocation commands, the rate limits, the base tool that checks ability, level and effect on every call, the architecture test that keeps tools from writing or sending anything, and the connections page. The addon's layers are project code for the eSoul templates, which run Laravel 13; they use its model attributes (`#[Fillable]`), so they are not meant for a Laravel 12 application (the package alone is, see above).
 
