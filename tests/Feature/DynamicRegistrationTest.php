@@ -164,6 +164,19 @@ final class DynamicRegistrationTest extends TestCase
         self::assertSame(2, DB::table('oauth_clients')->count());
     }
 
+    public function test_one_address_has_an_hourly_limit_below_the_total(): void {
+        config(['ai-connector.registration.throttle_per_minute' => 100, 'ai-connector.registration.max_per_hour_per_ip' => 2]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->travel(2)->minutes();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->travel(2)->minutes();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertTooManyRequests();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.2'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+
+        self::assertSame(3, DB::table('oauth_clients')->count());
+    }
+
     public function test_a_client_that_never_got_a_token_is_pruned_after_a_day(): void {
         $neverUsed = $this->registerClient('never used');
         $fresh = $this->registerClient('fresh');

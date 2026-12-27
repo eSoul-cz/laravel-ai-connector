@@ -161,9 +161,11 @@ final class AiConnectorServiceProvider extends ServiceProvider
     }
 
     private function registerRateLimiters(): void {
-        // Registrations are limited per IP address and, against many addresses at once, in total.
+        // Registrations are limited per IP address (a minute and an hour) and, against many addresses at once, in total. The hourly
+        // limit of one address is below the total, so one address alone cannot use the total up.
         RateLimiter::for('ai-connector-register', static fn (Request $request): array => [
             Limit::perMinute(config()->integer('ai-connector.registration.throttle_per_minute', 10))->by((string) $request->ip()),
+            Limit::perHour(config()->integer('ai-connector.registration.max_per_hour_per_ip', 20))->by('hour|' . $request->ip()),
             Limit::perHour(config()->integer('ai-connector.registration.max_per_hour', 100))->by('all'),
         ]);
         RateLimiter::for('ai-connector-token', static fn (Request $request): Limit => Limit::perMinute(config()->integer('ai-connector.throttle.token_per_minute', 60))->by((string) $request->ip()));
