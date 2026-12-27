@@ -6,6 +6,7 @@ namespace ESoul\LaravelAiConnector\Http\Controllers;
 
 use ESoul\LaravelAiConnector\AccessLevel;
 use ESoul\LaravelAiConnector\AiConnector;
+use ESoul\LaravelAiConnector\Oauth\PendingAuthorizations;
 use ESoul\LaravelAiConnector\Oauth\Server;
 use ESoul\LaravelAiConnector\Registration\ClientStore;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -16,7 +17,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
@@ -34,9 +34,13 @@ final readonly class AuthorizationController
 {
     use RendersOAuthResponses;
 
+    /**
+     * The session holds only the token of the last consent screen (`token`), for the tests of a project. The request itself is in
+     * PendingAuthorizations, which a concurrent request of the same session cannot overwrite.
+     */
     public const string SESSION_KEY = 'ai-connector.authorization';
 
-    public function __construct(private Server $server, private ClientStore $clients) {
+    public function __construct(private Server $server, private ClientStore $clients, private PendingAuthorizations $pending) {
     }
 
     public function __invoke(ServerRequestInterface $psrRequest, ResponseInterface $psrResponse, Request $request): Response|View {
@@ -84,14 +88,9 @@ final readonly class AuthorizationController
         }
 
         $requested = self::requestedLevel($authRequest);
-        $authToken = Str::random(40);
+        $authToken = $this->pending->put(AiConnector::identifier($user), $authRequest);
 
-        $request->session()->put(self::SESSION_KEY, [
-            'token' => $authToken,
-            'user' => AiConnector::identifier($user),
-            'expires' => now()->addMinutes(config()->integer('ai-connector.consent_ttl_minutes', 10))->getTimestamp(),
-            'request' => serialize($authRequest),
-        ]);
+        $request->session()->put(self::SESSION_KEY, ['token' => $authToken]);
 
         $view = config()->string('ai-connector.consent.view');
 

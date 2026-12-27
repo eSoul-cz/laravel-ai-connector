@@ -10,6 +10,7 @@ use ESoul\LaravelAiConnector\Http\Middleware\AuthenticateConnector;
 use ESoul\LaravelAiConnector\Http\Middleware\EnsureEnabled;
 use ESoul\LaravelAiConnector\Oauth\AccessTokenRepository;
 use ESoul\LaravelAiConnector\Oauth\ClientRepository;
+use ESoul\LaravelAiConnector\Oauth\PendingAuthorizations;
 use ESoul\LaravelAiConnector\Oauth\RefreshTokenRepository;
 use ESoul\LaravelAiConnector\Oauth\ScopeRepository;
 use ESoul\LaravelAiConnector\Oauth\Server;
@@ -102,6 +103,15 @@ final class AiConnectorServiceProvider extends ServiceProvider
                 maxBytes: config()->integer('ai-connector.client_metadata.max_bytes', 10_240),
                 timeoutSeconds: config()->integer('ai-connector.client_metadata.timeout_seconds', 5),
                 cacheTtlSeconds: config()->integer('ai-connector.client_metadata.cache_ttl_seconds', 3600),
+            );
+        });
+
+        $this->app->singleton(PendingAuthorizations::class, static function (): PendingAuthorizations {
+            $store = config('ai-connector.consent.cache_store');
+
+            return new PendingAuthorizations(
+                Cache::store(is_string($store) && $store !== '' ? $store : null),
+                max(config()->integer('ai-connector.consent_ttl_minutes', 10), 1),
             );
         });
 
