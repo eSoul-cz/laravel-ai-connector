@@ -105,15 +105,20 @@ final class ClientStore
         $this->query()->whereKey($id)->update(['last_used_at' => now()]);
     }
 
-    /** Dynamic clients that have not got a token since `$before` (or never, and are older than that), with their tokens. */
-    public function pruneDynamic(DateTimeInterface $before): int {
+    /**
+     * Dynamic clients, with their tokens, that have not got a token since `$before`, or never got one and were registered before
+     * `$neverUsedBefore` (default: `$before`).
+     */
+    public function pruneDynamic(DateTimeInterface $before, ?DateTimeInterface $neverUsedBefore = null): int {
+        $neverUsedBefore ??= $before;
+
         $ids = array_values(array_filter($this->query()
             ->toBase()
             ->where('registration', RegisteredClient::DYNAMIC)
-            ->where(static function (QueryBuilder $query) use ($before): void {
+            ->where(static function (QueryBuilder $query) use ($before, $neverUsedBefore): void {
                 $query->where('last_used_at', '<', $before)
-                    ->orWhere(static function (QueryBuilder $never) use ($before): void {
-                        $never->whereNull('last_used_at')->where('created_at', '<', $before);
+                    ->orWhere(static function (QueryBuilder $never) use ($neverUsedBefore): void {
+                        $never->whereNull('last_used_at')->where('created_at', '<', $neverUsedBefore);
                     });
             })
             ->pluck('id')

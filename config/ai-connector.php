@@ -148,15 +148,18 @@ return [
     | Dynamic client registration
     |--------------------------------------------------------------------------
     |
-    | The fallback for clients that do not use metadata documents. Throttled per IP address; a client that never got a token
-    | for `prune_after_days` days is removed by `ai-connector:prune-clients`, which the scheduler runs daily.
+    | The fallback for clients that do not use metadata documents. Throttled per IP address (`throttle_per_minute`) and in total
+    | (`max_per_hour`, all addresses together). `ai-connector:prune-clients`, which the scheduler runs hourly, removes a client
+    | that never got a token `prune_unused_after_hours` after its registration, and one that got none for `prune_after_days` days.
     |
     */
 
     'registration' => [
         'enabled' => true,
         'throttle_per_minute' => 10,
+        'max_per_hour' => 100,
         'prune_after_days' => 30,
+        'prune_unused_after_hours' => 24,
     ],
 
     /*

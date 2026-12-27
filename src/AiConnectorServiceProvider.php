@@ -161,7 +161,11 @@ final class AiConnectorServiceProvider extends ServiceProvider
     }
 
     private function registerRateLimiters(): void {
-        RateLimiter::for('ai-connector-register', static fn (Request $request): Limit => Limit::perMinute(config()->integer('ai-connector.registration.throttle_per_minute', 10))->by((string) $request->ip()));
+        // Registrations are limited per IP address and, against many addresses at once, in total.
+        RateLimiter::for('ai-connector-register', static fn (Request $request): array => [
+            Limit::perMinute(config()->integer('ai-connector.registration.throttle_per_minute', 10))->by((string) $request->ip()),
+            Limit::perHour(config()->integer('ai-connector.registration.max_per_hour', 100))->by('all'),
+        ]);
         RateLimiter::for('ai-connector-token', static fn (Request $request): Limit => Limit::perMinute(config()->integer('ai-connector.throttle.token_per_minute', 60))->by((string) $request->ip()));
         RateLimiter::for('ai-connector-authorize', static fn (Request $request): Limit => Limit::perMinute(config()->integer('ai-connector.throttle.authorize_per_minute', 30))->by((string) $request->ip()));
     }
@@ -173,7 +177,8 @@ final class AiConnectorServiceProvider extends ServiceProvider
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command('passport:purge')->daily();
-            $schedule->command('ai-connector:prune-clients')->daily();
+            // Hourly, so a client that never got a token lives about `prune_unused_after_hours`, not a day longer.
+            $schedule->command('ai-connector:prune-clients')->hourly();
         });
     }
 
