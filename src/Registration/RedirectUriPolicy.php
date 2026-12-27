@@ -48,12 +48,27 @@ final readonly class RedirectUriPolicy
         }
 
         foreach ($this->allowed as $entry) {
-            if (str_ends_with($entry, '*') ? str_starts_with($uri, substr($entry, 0, -1)) : $uri === $entry) {
+            if (str_ends_with($entry, '*') ? $this->matchesPrefix($uri, substr($entry, 0, -1)) : $uri === $entry) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * An entry with `*` covers the URIs that continue its prefix with plain path characters only: no query, no percent-encoding
+     * (an encoded dot or slash), no backslash and no `..`, so nothing under the prefix can climb out of it once a server or a
+     * browser normalises the path.
+     */
+    private function matchesPrefix(string $uri, string $prefix): bool {
+        if ( ! str_starts_with($uri, $prefix)) {
+            return false;
+        }
+
+        $rest = substr($uri, strlen($prefix));
+
+        return preg_match('~^[A-Za-z0-9._\~/-]*$~', $rest) === 1 && ! str_contains($rest, '..') && ! str_contains($prefix . $rest, '/./');
     }
 
     /**

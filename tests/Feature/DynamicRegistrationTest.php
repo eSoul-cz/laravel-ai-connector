@@ -82,6 +82,14 @@ final class DynamicRegistrationTest extends TestCase
             'wildcard' => ['*'],
             'empty' => [''],
             'spaces' => ['https://claude.ai/api/mcp/auth_callback x'],
+            'wildcard with a parent segment' => ['https://chatgpt.com/connector/oauth/../../evil'],
+            'wildcard with dots only' => ['https://chatgpt.com/connector/oauth/..'],
+            'wildcard with an encoded dot' => ['https://chatgpt.com/connector/oauth/%2e%2e/evil'],
+            'wildcard with an upper-case encoded dot' => ['https://chatgpt.com/connector/oauth/%2E%2E/evil'],
+            'wildcard with an encoded slash' => ['https://chatgpt.com/connector/oauth/a%2fb'],
+            'wildcard with a backslash' => ['https://chatgpt.com/connector/oauth/a\\..\\evil'],
+            'wildcard with a query' => ['https://chatgpt.com/connector/oauth/abc?next=https://evil.example'],
+            'wildcard with a single-dot segment' => ['https://chatgpt.com/connector/oauth/./abc'],
         ];
     }
 
