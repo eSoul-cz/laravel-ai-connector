@@ -11,7 +11,6 @@ use Laravel\Passport\Passport;
 use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\CryptKey;
 use League\OAuth2\Server\Grant\AuthCodeGrant;
-use League\OAuth2\Server\Grant\RefreshTokenGrant;
 
 /**
  * The authorization server of the connector: the authorization code grant with PKCE and the refresh token grant, nothing else
@@ -51,6 +50,7 @@ final readonly class Server
         $authCode->setRefreshTokenTTL($refreshTtl);
         $server->enableGrantType($authCode, $accessTtl);
 
+        // The package's grant: it checks that the user may still connect before it renews anything.
         $refresh = new RefreshTokenGrant($refreshTokens);
         $refresh->setRefreshTokenTTL($refreshTtl);
         $server->enableGrantType($refresh, $accessTtl);
