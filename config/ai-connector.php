@@ -70,8 +70,9 @@ return [
 
     'consent' => [
         'view' => env('AI_CONNECTOR_CONSENT_VIEW', 'ai-connector.consent'),
-        // The cache store of the requests that wait on the consent screen (null: the default store). It must be shared by every
-        // web server of the application, as the session is.
+        // The cache store of the requests that wait on the consent screen (null: the default store). It must outlive a request
+        // and be shared by every web server of the application, as the session is: not `array` or `null`, and one with locks
+        // (every store except `apc`), so two decisions on one screen cannot both get a code.
         'cache_store' => env('AI_CONNECTOR_CONSENT_CACHE_STORE'),
     ],
 
@@ -149,7 +150,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | The fallback for clients that do not use metadata documents. Throttled per IP address (`throttle_per_minute`) and in total
-    | (`max_per_hour`, all addresses together). `ai-connector:prune-clients`, which the scheduler runs hourly, removes a client
+    | (`max_per_hour`, all addresses together; it keeps the table small, it does not keep one address from using it up). `ai-connector:prune-clients`, which the scheduler runs hourly, removes a client
     | that never got a token `prune_unused_after_hours` after its registration, and one that got none for `prune_after_days` days.
     |
     */
