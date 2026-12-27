@@ -68,7 +68,7 @@ final readonly class RedirectUriPolicy
 
         $rest = substr($uri, strlen($prefix));
 
-        return preg_match('~^[A-Za-z0-9._\~/-]*$~', $rest) === 1 && ! str_contains($rest, '..') && ! str_contains($prefix . $rest, '/./');
+        return preg_match('~^[A-Za-z0-9._\~/-]*$~D', $rest) === 1 && ! str_contains($rest, '..') && ! str_contains($prefix . $rest, '/./');
     }
 
     /**
