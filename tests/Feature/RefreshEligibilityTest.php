@@ -8,6 +8,7 @@ use ESoul\LaravelAiConnector\AiConnector;
 use ESoul\LaravelAiConnector\Tests\TestCase;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -53,6 +54,15 @@ final class RefreshEligibilityTest extends TestCase
         $this->refresh()->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
 
         self::assertSame(1, DB::table('oauth_access_tokens')->count());
+    }
+
+    public function test_a_failing_user_provider_is_a_server_error_not_the_end_of_the_connection(): void {
+        $this->connect($this->user());
+        Schema::drop('users');
+
+        $this->refresh()->assertServerError();
+
+        self::assertSame(0, DB::table('oauth_refresh_tokens')->where('revoked', 1)->count());
     }
 
     public function test_a_user_who_may_connect_again_can_use_the_same_refresh_token(): void {
