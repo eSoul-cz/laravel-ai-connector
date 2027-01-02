@@ -164,12 +164,12 @@ final class TokenTest extends TestCase
         self::assertNotSame($first, $newRefresh);
         self::assertSame(3600, $second->json('expires_in'));
 
-        // The replaced token does not work any more, the new one does.
+        // The new token works, the replaced one does not any more.
+        $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $newRefresh])->assertOk();
+
         $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $first])
             ->assertStatus(400)
             ->assertJsonPath('error', 'invalid_grant');
-
-        $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $clientId, 'refresh_token' => $newRefresh])->assertOk();
     }
 
     public function test_every_use_gives_the_new_refresh_token_a_fresh_30_days(): void {

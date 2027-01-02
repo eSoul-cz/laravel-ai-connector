@@ -21,6 +21,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -118,7 +119,10 @@ final class AiConnectorServiceProvider extends ServiceProvider
         $this->app->singleton(ClientRepository::class);
         $this->app->singleton(ScopeRepository::class);
         $this->app->singleton(AccessTokenRepository::class);
-        $this->app->singleton(RefreshTokenRepository::class);
+        $this->app->singleton(RefreshTokenRepository::class, static fn (Container $app): RefreshTokenRepository => new RefreshTokenRepository(
+            $app->make(Dispatcher::class),
+            max(config()->integer('ai-connector.tokens.connection_ttl_days', 90), 1),
+        ));
         $this->app->singleton(Server::class, static fn (Container $app): Server => new Server(
             clients: $app->make(ClientRepository::class),
             accessTokens: $app->make(AccessTokenRepository::class),

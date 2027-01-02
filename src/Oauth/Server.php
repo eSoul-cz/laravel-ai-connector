@@ -15,11 +15,13 @@ use League\OAuth2\Server\Grant\AuthCodeGrant;
 /**
  * The authorization server of the connector: the authorization code grant with PKCE and the refresh token grant, nothing else
  * (no implicit, password, client credentials or device grant). It is a server of its own, built on Passport's keys and
- * tables, so its lifetimes (1 hour access, refresh 30 days from the last use by default) do not touch Passport's global ones.
+ * tables, so its lifetimes (1 hour access, refresh 30 days from the last use, a connection 90 days by default) do not touch Passport's global ones.
  */
 final readonly class Server
 {
     public AuthorizationServer $server;
+
+    public RefreshTokenGrant $refresh;
 
     public function __construct(
         ClientRepository $clients,
@@ -51,9 +53,9 @@ final readonly class Server
         $server->enableGrantType($authCode, $accessTtl);
 
         // The package's grant: it checks that the user may still connect before it renews anything.
-        $refresh = new RefreshTokenGrant($refreshTokens);
-        $refresh->setRefreshTokenTTL($refreshTtl);
-        $server->enableGrantType($refresh, $accessTtl);
+        $this->refresh = new RefreshTokenGrant($refreshTokens);
+        $this->refresh->setRefreshTokenTTL($refreshTtl);
+        $server->enableGrantType($this->refresh, $accessTtl);
 
         $this->server = $server;
     }
