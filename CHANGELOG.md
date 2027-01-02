@@ -9,6 +9,17 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+### 2027-01-02: A connection ends with a reused refresh token and after 90 days, redirect URIs are fewer, shorter and plain
+
+Affects: the package (migration `add_connected_at_to_oauth_refresh_tokens`, `RefreshTokenReused` new; `RefreshTokenRepository`, `RefreshTokenGrant`, `Server`, `TokenController`, `RedirectUriPolicy`, `RegistrationController`, `config/ai-connector.php`; tests), the README and the guideline source (`guidelines/laravel/ai-connector.md`, the sentence on token lifetimes). The addon is not touched.
+
+- Using a refresh token that was already exchanged ends the connection: every active token of that user and assistant is revoked and the person approves the connection anew. An assistant that repeats a refresh whose answer it never got ends it too; it holds no valid token then anyway. Of two requests that hold the same token at the same time, the later one only gets `invalid_grant` and the connection stays.
+- A connection lives at most `tokens.connection_ttl_days` (90) from its approval, however often its tokens are renewed. A refresh token records the start of its connection (`oauth_refresh_tokens.connected_at`) and neither it nor the access token issued with it outlives the connection. A connection from before this version counts from its next renewal.
+- A redirect URI with a dot segment, a backslash or an encoded slash in its path, percent-encoded once or more, is refused for loopback addresses as it is under an allowlist entry ending with `*`. The callbacks of Claude and ChatGPT are not affected.
+- A client registers at most `registration.max_redirect_uris` (5, before 10) redirect URIs of at most `registration.max_redirect_uri_length` (255, before 2,048) characters. Clients already registered stay.
+
+Migration: run `php artisan migrate` with the update (the column `connected_at`); until then no token is issued. No configuration has to change: a published `config/ai-connector.php` without the new keys gets their defaults. A project that wants another lifetime or other limits sets `tokens.connection_ttl_days`, `registration.max_redirect_uris` or `registration.max_redirect_uri_length`.
+
 ### 2026-12-27: The consent request survives a concurrent request, a refresh asks who may connect, registration has a total limit
 
 Affects: the package (`PendingAuthorizations` and `RefreshTokenGrant` new; `AuthorizationController`, `ApprovalController`, `Server`, `RedirectUriPolicy`, `ClientStore::pruneDynamic()`, `PruneClientsCommand`, the provider's rate limiter and schedule, `config/ai-connector.php`; tests). The addon and the guideline source are not touched.

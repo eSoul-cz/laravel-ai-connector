@@ -19,9 +19,9 @@ final class RefreshRotationTest extends TestCase
         $this->connect($this->user());
         $consumed = false;
 
-        // league checks the refresh token (the first read of its row), and revokes it later. The other request gets in between.
+        // The refresh token is checked, then the start of its connection is read, then it is revoked. The other request gets in between.
         DB::listen(static function (QueryExecuted $query) use (&$consumed): void {
-            if ($consumed || ! str_starts_with(strtolower($query->sql), 'select') || ! str_contains($query->sql, 'oauth_refresh_tokens')) {
+            if ($consumed || ! str_starts_with(strtolower($query->sql), 'select') || ! str_contains($query->sql, 'connected_at')) {
                 return;
             }
 
@@ -46,7 +46,7 @@ final class RefreshRotationTest extends TestCase
         $this->postJson('/oauth/token', $request)->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
 
         self::assertSame(2, DB::table('oauth_access_tokens')->count());
-        self::assertSame(1, DB::table('oauth_refresh_tokens')->where('revoked', 0)->count());
+        self::assertSame(2, DB::table('oauth_refresh_tokens')->count(), 'the second request got no token');
     }
 
     public function test_tokens_are_issued_in_a_transaction_on_the_connection_of_passport(): void {

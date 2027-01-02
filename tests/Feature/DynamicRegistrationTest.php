@@ -53,9 +53,12 @@ final class DynamicRegistrationTest extends TestCase
             'claude' => ['https://claude.ai/api/mcp/auth_callback'],
             'chatgpt platform' => ['https://chatgpt.com/connector_platform_oauth_redirect'],
             'chatgpt connector' => ['https://chatgpt.com/connector/oauth/abc123'],
+            'chatgpt connector with plain marks' => ['https://chatgpt.com/connector/oauth/aB3_x-9.z~1'],
             'loopback localhost with a port' => ['http://localhost:6274/oauth/callback'],
             'loopback ip' => ['http://127.0.0.1:33418/callback'],
             'loopback ipv6' => ['http://[::1]:8080/callback'],
+            'loopback without a path' => ['http://127.0.0.1:33418'],
+            'loopback with a query' => ['http://localhost:6274/callback?from=a%2Fb'],
         ];
     }
 
@@ -90,6 +93,19 @@ final class DynamicRegistrationTest extends TestCase
             'wildcard with a backslash' => ['https://chatgpt.com/connector/oauth/a\\..\\evil'],
             'wildcard with a query' => ['https://chatgpt.com/connector/oauth/abc?next=https://evil.example'],
             'wildcard with a single-dot segment' => ['https://chatgpt.com/connector/oauth/./abc'],
+            'wildcard that ends with a single dot' => ['https://chatgpt.com/connector/oauth/.'],
+            'wildcard with a dot segment after another' => ['https://chatgpt.com/connector/oauth/abc/../../../other'],
+            'wildcard with a double-encoded dot' => ['https://chatgpt.com/connector/oauth/%252e%252e/other'],
+            'wildcard with a half-encoded dot' => ['https://chatgpt.com/connector/oauth/.%2e/other'],
+            'wildcard with a double-encoded slash' => ['https://chatgpt.com/connector/oauth/a%252fb'],
+            'wildcard with an encoded backslash' => ['https://chatgpt.com/connector/oauth/a%5cb'],
+            'loopback with a dot segment' => ['http://localhost:6274/oauth/../other'],
+            'loopback with an encoded dot segment' => ['http://127.0.0.1:33418/%2E%2e/other'],
+            'loopback with a double-encoded dot segment' => ['http://127.0.0.1:33418/a/%252e%252e'],
+            'loopback with an encoded slash' => ['http://localhost:6274/a%2Fb'],
+            'loopback with a double-encoded slash' => ['http://localhost:6274/a%252Fb'],
+            'loopback with a backslash' => ['http://localhost:6274/a\\b'],
+            'loopback with an encoded backslash' => ['http://localhost:6274/a%5Cb'],
         ];
     }
 
@@ -131,6 +147,44 @@ final class DynamicRegistrationTest extends TestCase
     public function test_a_request_that_is_not_a_public_authorization_code_client_is_refused(array $payload): void {
         $this->postJson('/oauth/register', $payload)->assertStatus(400);
 
+        self::assertSame(0, DB::table('oauth_clients')->count());
+    }
+
+    public function test_a_client_registers_a_few_short_redirect_uris_only(): void {
+        $uris = array_map(static fn (int $port): string => "http://127.0.0.1:{$port}/callback", range(4001, 4005));
+        $longest = str_pad('http://localhost:6274/', 255, 'a');
+
+        $this->postJson('/oauth/register', ['redirect_uris' => $uris])->assertCreated();
+        $this->postJson('/oauth/register', ['redirect_uris' => [...$uris, self::REDIRECT_URI]])->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
+        $this->postJson('/oauth/register', ['redirect_uris' => [$longest]])->assertCreated();
+        $this->postJson('/oauth/register', ['redirect_uris' => [$longest . 'a']])->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
+
+        self::assertSame(2, DB::table('oauth_clients')->count());
+    }
+
+    public function test_the_number_and_the_length_of_redirect_uris_are_configurable(): void {
+        config(['ai-connector.registration.max_redirect_uris' => 1, 'ai-connector.registration.max_redirect_uri_length' => 40]);
+
+        $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI, 'http://localhost/cb']])->assertStatus(400);
+        $this->postJson('/oauth/register', ['redirect_uris' => [str_pad('http://localhost:6274/', 40, 'a')]])->assertCreated();
+        $this->postJson('/oauth/register', ['redirect_uris' => [str_pad('http://localhost:6274/', 41, 'a')]])->assertStatus(400);
+    }
+
+    public function test_a_configuration_published_before_the_limits_existed_gets_their_defaults(): void {
+        config(['ai-connector.registration' => ['enabled' => true, 'throttle_per_minute' => 100, 'prune_after_days' => 30]]);
+        $uris = array_map(static fn (int $port): string => "http://127.0.0.1:{$port}/callback", range(4001, 4006));
+
+        $this->postJson('/oauth/register', ['redirect_uris' => $uris])->assertStatus(400);
+
+        for ($i = 1; $i < 20; $i++) {
+            $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        }
+
+        $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertTooManyRequests();
+        DB::table('oauth_clients')->update(['created_at' => now()->subHours(25)]);
+
+        self::assertSame(0, Artisan::call('ai-connector:prune-clients'));
         self::assertSame(0, DB::table('oauth_clients')->count());
     }
 
