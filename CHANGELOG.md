@@ -9,6 +9,10 @@ guideline layer) and `Migration:` for projects that already took the addon. A pa
 
 ## Unreleased
 
+## 0.1.3 - 2027-01-02
+
+A patch of the package with a migration: run `php artisan migrate` with the update, before the connector serves requests again. The consent request moved to the cache, a refresh asks who may connect, a connection ends after 90 days or when an exchanged refresh token is used again, and client registration has firmer limits. No configuration has to change: a published `config/ai-connector.php` gets the defaults of the new keys. A project whose default cache store is `array`, `null` or `apc`, or is not shared by its web servers, sets `AI_CONNECTOR_CONSENT_CACHE_STORE` (see the entry of 2026-12-27). The live check against Claude and ChatGPT still gates `0.2.0`.
+
 ### 2027-01-02: A connection ends with a reused refresh token and after 90 days, redirect URIs are fewer, shorter and plain
 
 Affects: the package (migration `add_connected_at_to_oauth_refresh_tokens`, `RefreshTokenReused` new; `RefreshTokenRepository`, `RefreshTokenGrant`, `Server`, `TokenController`, `RedirectUriPolicy`, `RegistrationController`, `config/ai-connector.php`; tests), the README and the guideline source (`guidelines/laravel/ai-connector.md`, the sentence on token lifetimes). The addon is not touched.
