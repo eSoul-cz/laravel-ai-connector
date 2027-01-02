@@ -96,13 +96,15 @@ return [
     |--------------------------------------------------------------------------
     |
     | Lifetimes of the package's own grant. Passport's lifetimes (Passport::tokensExpireIn() and the others) are global and
-    | are not touched. The refresh token is replaced on every use and lives for `refresh_ttl_days` from its last use.
+    | are not touched. The refresh token is replaced on every use and lives for `refresh_ttl_days` from its last use, but never
+    | longer than `connection_ttl_days` after the person approved the connection; then they approve it again.
     |
     */
 
     'tokens' => [
         'access_ttl_minutes' => 60,
         'refresh_ttl_days' => 30,
+        'connection_ttl_days' => 90,
         'auth_code_ttl_minutes' => 5,
     ],
 
@@ -112,7 +114,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | A client (registered or described by a metadata document) may only use these redirect URIs. An entry that ends with `*`
-    | matches by prefix, any other entry exactly. Loopback addresses (http://localhost, http://127.0.0.1, http://[::1], any
+    | matches by prefix (plain path characters only), any other entry exactly. Loopback addresses (http://localhost, http://127.0.0.1, http://[::1], any
     | port and path) are allowed for desktop clients while `allow_loopback` is true. A bare `*` never matches.
     |
     */
@@ -151,8 +153,10 @@ return [
     |
     | The fallback for clients that do not use metadata documents. Throttled per IP address (`throttle_per_minute`,
     | `max_per_hour_per_ip`) and in total (`max_per_hour`, all addresses together, to keep the table small). Keep the hourly
-    | limit of one address below the total, so one address alone cannot use the total up. `ai-connector:prune-clients`, which the scheduler runs hourly, removes a client
-    | that never got a token `prune_unused_after_hours` after its registration, and one that got none for `prune_after_days` days.
+    | limit of one address below the total, so one address alone cannot use the total up. A client registers at most
+    | `max_redirect_uris` redirect URIs of at most `max_redirect_uri_length` characters. `ai-connector:prune-clients`, which the
+    | scheduler runs hourly, removes a client that never got a token `prune_unused_after_hours` after its registration, and one
+    | that got none for `prune_after_days` days.
     |
     */
 
@@ -161,6 +165,8 @@ return [
         'throttle_per_minute' => 10,
         'max_per_hour_per_ip' => 20,
         'max_per_hour' => 100,
+        'max_redirect_uris' => 5,
+        'max_redirect_uri_length' => 255,
         'prune_after_days' => 30,
         'prune_unused_after_hours' => 24,
     ],
