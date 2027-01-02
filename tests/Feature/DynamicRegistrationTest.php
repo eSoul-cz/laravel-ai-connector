@@ -167,7 +167,8 @@ final class DynamicRegistrationTest extends TestCase
 
         $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
         $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI, 'http://localhost/cb']])->assertStatus(400);
-        $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI . 'x']])->assertStatus(400);
+        $this->postJson('/oauth/register', ['redirect_uris' => [str_pad('http://localhost:6274/', 40, 'a')]])->assertCreated();
+        $this->postJson('/oauth/register', ['redirect_uris' => [str_pad('http://localhost:6274/', 41, 'a')]])->assertStatus(400);
     }
 
     public function test_a_configuration_published_before_the_limits_existed_gets_their_defaults(): void {
