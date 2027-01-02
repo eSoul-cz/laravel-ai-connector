@@ -26,6 +26,17 @@ final class ConnectionLifetimeTest extends TestCase
         self::assertSame($start->addDays(90)->getTimestamp(), self::timestamp($renewed->expires_at));
     }
 
+    public function test_the_last_access_token_ends_with_the_connection(): void {
+        $this->connect($this->user());
+        DB::table('oauth_refresh_tokens')->update(['connected_at' => now()->subDays(90)->addMinutes(10)]);
+
+        $renewed = $this->refresh()->assertOk();
+
+        self::assertEqualsWithDelta(600, $renewed->json('expires_in'), 5);
+        $expiresAt = self::timestamp(DB::table('oauth_access_tokens')->where('revoked', 0)->value('expires_at'));
+        self::assertEqualsWithDelta(now()->addMinutes(10)->getTimestamp(), $expiresAt, 5);
+    }
+
     public function test_a_young_connection_gets_the_whole_refresh_lifetime(): void {
         $this->connect($this->user());
 

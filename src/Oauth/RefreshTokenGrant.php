@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace ESoul\LaravelAiConnector\Oauth;
 
+use DateInterval;
 use ESoul\LaravelAiConnector\AiConnector;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
+use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
+use League\OAuth2\Server\Entities\ClientEntityInterface;
+use League\OAuth2\Server\Entities\ScopeEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\RefreshTokenGrant as LeagueRefreshTokenGrant;
 use LogicException;
@@ -25,8 +29,13 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class RefreshTokenGrant extends LeagueRefreshTokenGrant
 {
+    /** The repository of the connection that is being renewed; every renewal sets its own. */
+    private RefreshTokenRepository $connection;
+
     public function __construct(private readonly RefreshTokenRepository $tokens) {
         parent::__construct($tokens);
+
+        $this->connection = $tokens;
     }
 
     /** Whether the request presents a refresh token of this server that is neither exchanged nor revoked at this moment. */
@@ -48,9 +57,15 @@ final class RefreshTokenGrant extends LeagueRefreshTokenGrant
         }
 
         $tokenId = $refreshTokenData['refresh_token_id'] ?? null;
-        $this->setRefreshTokenRepository($this->tokens->continuing(is_string($tokenId) ? $tokenId : ''));
+        $this->connection = $this->tokens->continuing(is_string($tokenId) ? $tokenId : '');
+        $this->setRefreshTokenRepository($this->connection);
 
         return $refreshTokenData;
+    }
+
+    /** @param  ScopeEntityInterface[]  $scopes */
+    protected function issueAccessToken(DateInterval $accessTokenTTL, ClientEntityInterface $client, ?string $userIdentifier, array $scopes = []): AccessTokenEntityInterface {
+        return parent::issueAccessToken($this->connection->withinConnection($accessTokenTTL), $client, $userIdentifier, $scopes);
     }
 
     /**

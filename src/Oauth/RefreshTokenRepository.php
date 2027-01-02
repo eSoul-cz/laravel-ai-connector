@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ESoul\LaravelAiConnector\Oauth;
 
 use Carbon\CarbonImmutable;
+use DateInterval;
 use ESoul\LaravelAiConnector\AiConnector;
 use Illuminate\Contracts\Events\Dispatcher;
 use Laravel\Passport\Bridge\RefreshTokenRepository as PassportRefreshTokenRepository;
@@ -49,6 +50,14 @@ final class RefreshTokenRepository extends PassportRefreshTokenRepository
         }
 
         return $continuing;
+    }
+
+    /** The given lifetime of a token, cut to what remains of the connection. */
+    public function withinConnection(DateInterval $ttl): DateInterval {
+        $now = CarbonImmutable::now();
+        $end = $this->endOf($this->connectedAt ?? $now);
+
+        return $now->add($ttl) > $end ? $now->toDateTimeImmutable()->diff($end) : $ttl;
     }
 
     public function persistNewRefreshToken(RefreshTokenEntityInterface $refreshTokenEntity): void {
