@@ -40,7 +40,7 @@ final readonly class RedirectUriPolicy
         }
 
         if ($parts['scheme'] === 'http') {
-            return $this->allowLoopback && in_array(strtolower($parts['host']), self::LOOPBACK_HOSTS, true);
+            return $this->allowLoopback && in_array(strtolower($parts['host']), self::LOOPBACK_HOSTS, true) && $this->hasPlainPath($uri);
         }
 
         if ($parts['scheme'] !== 'https') {
@@ -58,17 +58,30 @@ final readonly class RedirectUriPolicy
 
     /**
      * An entry with `*` covers the URIs that continue its prefix with plain path characters only: no query, no percent-encoding
-     * (an encoded dot or slash), no backslash and no `..`, so nothing under the prefix can climb out of it once a server or a
-     * browser normalises the path.
+     * (an encoded dot or slash), no backslash and no dot segment, so the path means the same before and after a server or a
+     * browser normalises it.
      */
     private function matchesPrefix(string $uri, string $prefix): bool {
         if ( ! str_starts_with($uri, $prefix)) {
             return false;
         }
 
-        $rest = substr($uri, strlen($prefix));
+        return preg_match('~^[A-Za-z0-9._\~/-]*$~D', substr($uri, strlen($prefix))) === 1 && $this->hasPlainPath($uri);
+    }
 
-        return preg_match('~^[A-Za-z0-9._\~/-]*$~D', $rest) === 1 && ! str_contains($rest, '..') && ! str_contains($prefix . $rest, '/./');
+    /** No backslash, no encoded slash and no dot segment in the path, however many times they are percent-encoded. */
+    private function hasPlainPath(string $uri): bool {
+        $path = explode('?', $uri, 2)[0];
+        $decoded = $path;
+
+        do {
+            $previous = $decoded;
+            $decoded = rawurldecode($previous);
+        } while ($decoded !== $previous);
+
+        return ! str_contains($decoded, '\\')
+            && substr_count($decoded, '/') === substr_count($path, '/')
+            && preg_match('~/\.{1,2}(/|$)~D', $decoded) === 0;
     }
 
     /**

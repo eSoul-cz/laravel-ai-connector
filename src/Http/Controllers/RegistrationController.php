@@ -25,13 +25,20 @@ final readonly class RegistrationController
     public function __invoke(Request $request): JsonResponse {
         $uris = $request->json('redirect_uris');
 
-        if ( ! is_array($uris) || $uris === [] || count($uris) > 10 || array_filter($uris, is_string(...)) !== $uris) {
-            return $this->error('invalid_redirect_uri', 'redirect_uris must be a list of 1 to 10 URIs.');
+        $maxUris = config()->integer('ai-connector.registration.max_redirect_uris', 5);
+        $maxLength = config()->integer('ai-connector.registration.max_redirect_uri_length', 255);
+
+        if ( ! is_array($uris) || $uris === [] || count($uris) > $maxUris || array_filter($uris, is_string(...)) !== $uris) {
+            return $this->error('invalid_redirect_uri', "redirect_uris must be a list of 1 to {$maxUris} URIs.");
         }
 
         $uris = array_values($uris);
 
         foreach ($uris as $uri) {
+            if (strlen($uri) > $maxLength) {
+                return $this->error('invalid_redirect_uri', "A redirect URI may have at most {$maxLength} characters.");
+            }
+
             if ( ! $this->redirects->allows($uri)) {
                 return $this->error('invalid_redirect_uri', 'This redirect URI is not allowed by this application.');
             }
