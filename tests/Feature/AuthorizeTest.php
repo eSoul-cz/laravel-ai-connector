@@ -325,6 +325,37 @@ final class AuthorizeTest extends TestCase
         self::assertSame(0, DB::table('oauth_auth_codes')->count());
     }
 
+    public function test_a_concurrent_request_that_writes_back_an_older_session_does_not_drop_the_pending_request(): void {
+        $page = $this->actingAs($this->user())->get($this->authorizeUrl($this->registerClient(), self::VERIFIER))->assertOk();
+
+        // Another request of the same person read the session before the consent screen and stores it after it.
+        $this->flushSession();
+
+        $this->post('/oauth/authorize', ['auth_token' => self::authToken((string) $page->baseResponse->getContent()), 'level' => 'read'])->assertRedirect();
+        self::assertSame(1, DB::table('oauth_auth_codes')->count());
+    }
+
+    public function test_the_session_holds_only_the_token_of_the_consent_screen(): void {
+        $page = $this->actingAs($this->user())->get($this->authorizeUrl($this->registerClient(), self::VERIFIER))->assertOk();
+
+        self::assertSame(['token' => self::authToken((string) $page->baseResponse->getContent())], session('ai-connector.authorization'));
+    }
+
+    public function test_someone_elses_token_leaves_the_pending_request_to_its_owner(): void {
+        $alice = $this->user('Alice');
+        $this->actingAs($alice)->get($this->authorizeUrl($this->registerClient(), self::VERIFIER))->assertOk();
+        $token = session('ai-connector.authorization.token');
+
+        $this->actingAs($this->user('Bob'))->postJson('/oauth/authorize', ['auth_token' => $token, 'level' => 'read'])->assertStatus(400);
+        $this->actingAs($alice)->post('/oauth/authorize', ['auth_token' => $token, 'level' => 'read'])->assertRedirect();
+
+        self::assertSame(1, DB::table('oauth_auth_codes')->count());
+    }
+
+    private static function authToken(string $page): string {
+        return preg_match('/name="auth_token" value="([^"]+)"/', $page, $match) === 1 ? $match[1] : throw new LogicException('The consent screen has no token.');
+    }
+
     public function test_approving_without_signing_in_is_refused(): void {
         $this->postJson('/oauth/authorize', ['auth_token' => 'x', 'level' => 'read'])->assertUnauthorized();
         $this->deleteJson('/oauth/authorize', ['auth_token' => 'x'])->assertUnauthorized();

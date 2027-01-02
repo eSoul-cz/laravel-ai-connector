@@ -82,6 +82,14 @@ final class DynamicRegistrationTest extends TestCase
             'wildcard' => ['*'],
             'empty' => [''],
             'spaces' => ['https://claude.ai/api/mcp/auth_callback x'],
+            'wildcard with a parent segment' => ['https://chatgpt.com/connector/oauth/../../evil'],
+            'wildcard with dots only' => ['https://chatgpt.com/connector/oauth/..'],
+            'wildcard with an encoded dot' => ['https://chatgpt.com/connector/oauth/%2e%2e/evil'],
+            'wildcard with an upper-case encoded dot' => ['https://chatgpt.com/connector/oauth/%2E%2E/evil'],
+            'wildcard with an encoded slash' => ['https://chatgpt.com/connector/oauth/a%2fb'],
+            'wildcard with a backslash' => ['https://chatgpt.com/connector/oauth/a\\..\\evil'],
+            'wildcard with a query' => ['https://chatgpt.com/connector/oauth/abc?next=https://evil.example'],
+            'wildcard with a single-dot segment' => ['https://chatgpt.com/connector/oauth/./abc'],
         ];
     }
 
@@ -146,6 +154,51 @@ final class DynamicRegistrationTest extends TestCase
         self::assertSame(3, DB::table('oauth_clients')->count());
     }
 
+    public function test_registration_has_a_total_limit_across_ip_addresses(): void {
+        config(['ai-connector.registration.max_per_hour' => 2]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.2'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.3'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertTooManyRequests();
+
+        self::assertSame(2, DB::table('oauth_clients')->count());
+    }
+
+    public function test_one_address_has_an_hourly_limit_below_the_total(): void {
+        config(['ai-connector.registration.throttle_per_minute' => 100, 'ai-connector.registration.max_per_hour_per_ip' => 2]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->travel(2)->minutes();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+        $this->travel(2)->minutes();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertTooManyRequests();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.2'])->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT_URI]])->assertCreated();
+
+        self::assertSame(3, DB::table('oauth_clients')->count());
+    }
+
+    public function test_a_client_that_never_got_a_token_is_pruned_after_a_day(): void {
+        $neverUsed = $this->registerClient('never used');
+        $fresh = $this->registerClient('fresh');
+        $used = $this->registerClient('used');
+        DB::table('oauth_clients')->whereIn('id', [$neverUsed, $used])->update(['created_at' => now()->subHours(25)]);
+        DB::table('oauth_clients')->where('id', $used)->update(['last_used_at' => now()->subHours(25)]);
+        DB::table('oauth_clients')->where('id', $fresh)->update(['created_at' => now()->subHours(23)]);
+
+        self::assertSame(0, Artisan::call('ai-connector:prune-clients'));
+
+        self::assertSame([$fresh, $used], DB::table('oauth_clients')->orderBy('name')->pluck('id')->all());
+    }
+
+    public function test_the_hours_for_a_client_that_never_got_a_token_can_be_given_on_the_command_line(): void {
+        $this->registerClient();
+        DB::table('oauth_clients')->update(['created_at' => now()->subHours(3)]);
+
+        self::assertSame(0, Artisan::call('ai-connector:prune-clients', ['--unused-hours' => 2]));
+
+        self::assertSame(0, DB::table('oauth_clients')->count());
+    }
+
     public function test_an_unused_registration_that_is_old_enough_is_pruned(): void {
         $unusedOld = $this->registerClient('unused old');
         $usedOld = $this->registerClient('used old');
@@ -188,11 +241,11 @@ final class DynamicRegistrationTest extends TestCase
         self::assertSame(0, DB::table('oauth_clients')->count());
     }
 
-    public function test_the_pruning_and_the_token_purge_are_scheduled_daily(): void {
+    public function test_the_token_purge_is_scheduled_daily_and_the_pruning_hourly(): void {
         $commands = collect($this->laravel()->make(Schedule::class)->events())
             ->mapWithKeys(static fn ($event): array => [str_contains((string) $event->command, 'passport:purge') ? 'purge' : (str_contains((string) $event->command, 'ai-connector:prune-clients') ? 'prune' : 'other') => $event->expression]);
 
         self::assertSame('0 0 * * *', $commands['purge'] ?? null);
-        self::assertSame('0 0 * * *', $commands['prune'] ?? null);
+        self::assertSame('0 * * * *', $commands['prune'] ?? null);
     }
 }

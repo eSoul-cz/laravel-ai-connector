@@ -57,7 +57,8 @@ return [
     | signing in. Neither is set by default: the package never guesses `route('login')`.
     |
     | The consent screen is not part of the package. `consent.view` names the view the project provides; it receives the
-    | variables described in the README ("Consent view").
+    | variables described in the README ("Consent view"). The request waiting for the decision is kept in the cache
+    | (`consent.cache_store`), not in the session, so a concurrent request of the same person cannot drop it.
     |
     */
 
@@ -69,6 +70,10 @@ return [
 
     'consent' => [
         'view' => env('AI_CONNECTOR_CONSENT_VIEW', 'ai-connector.consent'),
+        // The cache store of the requests that wait on the consent screen (null: the default store). It must outlive a request
+        // and be shared by every web server of the application, as the session is: not `array` or `null`, and one with locks
+        // (every store except `apc`), so two decisions on one screen cannot both get a code.
+        'cache_store' => env('AI_CONNECTOR_CONSENT_CACHE_STORE'),
     ],
 
     /*
@@ -144,15 +149,20 @@ return [
     | Dynamic client registration
     |--------------------------------------------------------------------------
     |
-    | The fallback for clients that do not use metadata documents. Throttled per IP address; a client that never got a token
-    | for `prune_after_days` days is removed by `ai-connector:prune-clients`, which the scheduler runs daily.
+    | The fallback for clients that do not use metadata documents. Throttled per IP address (`throttle_per_minute`,
+    | `max_per_hour_per_ip`) and in total (`max_per_hour`, all addresses together, to keep the table small). Keep the hourly
+    | limit of one address below the total, so one address alone cannot use the total up. `ai-connector:prune-clients`, which the scheduler runs hourly, removes a client
+    | that never got a token `prune_unused_after_hours` after its registration, and one that got none for `prune_after_days` days.
     |
     */
 
     'registration' => [
         'enabled' => true,
         'throttle_per_minute' => 10,
+        'max_per_hour_per_ip' => 20,
+        'max_per_hour' => 100,
         'prune_after_days' => 30,
+        'prune_unused_after_hours' => 24,
     ],
 
     /*
